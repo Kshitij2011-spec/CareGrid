@@ -1,16 +1,42 @@
-/* Web equivalents of the Apple iOS UI Kit light button, sheet and tab bar patterns. */
+/* Web equivalents of the Apple iOS 27 UI Kit Light & Liquid Glass components (measured in Sketch Inspector). */
 :root {
   color-scheme: light;
-  --light-blue: #005fc7;
-  --light-blue-pressed: #004eaa;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  --light-blue: #007aff;
+  --light-blue-top: #148bff;
+  --light-blue-pressed: #005ecb;
+  --light-system-blue: #0088ff;
+  --light-red: #d70015;
+  --light-system-red: #ff383c;
+  --light-green: #248a3d;
+  --light-system-green: #34c759;
   --light-fill: #f2f2f7;
-  --light-fill-pressed: #e2e2ea;
-  --light-bordered-fill: rgb(118 118 128 / 12%);
-  --light-destructive-fill: rgb(255 56 60 / 14%);
-  --light-selected-fill: rgb(120 120 128 / 16%);
-  --light-hairline: rgb(0 0 0 / 12%);
-  --light-glass: rgb(255 255 255 / 88%);
-  --light-shadow: 0 8px 15px rgb(0 0 0 / 2%), 0 0 0 .5px #dbdbdb;
+  --light-fill-pressed: #e5e5ea;
+  --light-bordered-fill: rgba(118, 118, 128, 0.12);
+  --light-destructive-fill: rgba(255, 56, 60, 0.14);
+  --light-selected-fill: rgba(120, 120, 128, 0.16);
+  --light-hairline: rgba(0, 0, 0, 0.12);
+  --light-separator-vibrant: #e5e5e5;
+  --light-label-primary: #000000;
+  --light-label-secondary: rgba(60, 60, 67, 0.6);
+  --light-label-tertiary: rgba(60, 60, 67, 0.3);
+  --light-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.78) 100%);
+  --light-glass-sheet: rgba(242, 242, 247, 0.88);
+  --light-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.08),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --light-shadow-large:
+    0 20px 52px rgba(0, 0, 0, 0.18),
+    0 0 0 0.5px rgba(0, 0, 0, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --light-shadow-prominent:
+    0 6px 18px rgba(0, 122, 255, 0.28),
+    inset 0 1px 1px rgba(255, 255, 255, 0.48),
+    inset 0 -1px 1px rgba(0, 56, 148, 0.22);
+  --light-shadow-bordered:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
   --light-sheet-radius: 34px;
   --light-sheet-large-radius: 38px;
   --light-group-radius: 26px;
@@ -27,37 +53,75 @@
   }
 }
 
+/* Buttons / Light / Large (50px height, 16px 20px padding, 17/18px, Radius Max, Glass Prominent bevel) */
 .light-button {
   display: inline-grid;
   place-items: center;
+  grid-auto-flow: column;
+  gap: 6px;
   min-height: 50px;
-  padding: 16px 20px;
+  padding: 15px 20px;
   border: 0;
   border-radius: 999px;
-  background: var(--light-blue);
-  color: white;
-  font: 400 1.0625rem/1.125rem var(--font);
+  background: linear-gradient(180deg, var(--light-blue-top) 0%, var(--light-blue) 100%);
+  color: #ffffff;
+  font: 500 1.0625rem/1.125rem var(--font);
+  letter-spacing: -0.015em;
+  box-shadow: var(--light-shadow-prominent);
   cursor: pointer;
 }
 
-.light-button:active { background: var(--light-blue-pressed); }
-.light-button--bordered { background: var(--light-bordered-fill); color: var(--light-blue); }
-.light-button--bordered:active { background: var(--light-fill-pressed); }
-.light-button--destructive { background: var(--light-destructive-fill); color: var(--unavailable); }
+.light-button:hover:not(:disabled) { filter: brightness(1.03); }
+.light-button:active:not(:disabled) { background: var(--light-blue-pressed); }
+.light-button--bordered {
+  background: var(--light-bordered-fill);
+  color: var(--light-blue);
+  box-shadow: var(--light-shadow-bordered);
+}
+.light-button--bordered:hover:not(:disabled) { background: rgba(120, 120, 128, 0.18); filter: none; }
+.light-button--bordered:active:not(:disabled) { background: var(--light-fill-pressed); }
+.light-button--destructive {
+  background: var(--light-destructive-fill);
+  color: var(--light-red);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.light-button--destructive:hover:not(:disabled) { background: rgba(255, 56, 60, 0.21); filter: none; }
+.light-button--borderless {
+  background: transparent;
+  color: var(--light-blue);
+  box-shadow: none;
+}
+
+/* Buttons / Light / Medium (34px height, 8px 12px padding, 17/18px) */
+.light-button--medium {
+  min-height: 34px;
+  padding: 8px 14px;
+  font: 500 1rem/1.125rem var(--font);
+}
+
+/* Buttons / Light / Small (28px height, 5px 10px padding, 15/18px) */
+.light-button--small {
+  min-height: 28px;
+  padding: 5px 10px;
+  font: 500 .9375rem/1.125rem var(--font);
+}
 
 .light-button:disabled, .light-symbol:disabled {
-  background: var(--light-fill);
-  color: var(--muted);
+  background: var(--light-bordered-fill);
+  color: var(--light-label-tertiary);
+  box-shadow: none;
   cursor: default;
 }
 
 .light-glass {
   background: var(--light-glass);
-  border: .5px solid rgb(255 255 255 / 90%);
+  border: .5px solid rgba(255, 255, 255, 0.96);
   box-shadow: var(--light-shadow);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
 }
 
+/* Toolbars / Light / Buttons / 48pt (48px shell, 4px padding, 36px inner circle) */
 .light-symbol {
   display: grid;
   place-items: center;
@@ -65,7 +129,7 @@
   block-size: 48px;
   padding: 4px;
   border-radius: 50%;
-  color: var(--ink);
+  color: #1a1a1a;
   cursor: pointer;
 }
 
@@ -73,6 +137,7 @@
 .light-symbol:active:not(:disabled) { background: var(--light-fill-pressed); }
 .light-symbol svg { inline-size: 17px; block-size: 17px; }
 
+/* Sheets (iPhone) / Buttons / Light / Active / Close (44x44 circle, Fills/Light/2 Secondary) */
 .light-close {
   position: relative;
   inline-size: 44px;
@@ -83,58 +148,142 @@
 .light-close::before {
   content: "";
   position: absolute;
-  inset: 5px;
+  inset: 0;
   z-index: -1;
-  border-radius: 50%;
-  background: var(--light-bordered-fill);
+  border-radius: 24px;
+  background: var(--light-selected-fill);
 }
-.light-close svg { inline-size: 20px; block-size: 20px; }
+.light-close svg { inline-size: 17px; block-size: 17px; color: #1a1a1a; }
 
 .light-sheet {
-  background: var(--surface);
-  box-shadow: 0 15px 50px rgb(0 0 0 / 18%);
+  background: var(--light-glass-sheet);
+  border: 0.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow: var(--light-shadow-large);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
 }
 
+/* Tab Bars / Light — Liquid Glass Segmented Capsule */
 .light-tab-bar {
-  display: flex;
-  gap: 0;
-  padding: 4px 8px;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  min-height: 44px;
   border: 0;
   border-radius: 999px;
 }
 
 .light-tab {
-  display: grid;
-  min-width: 68.8px;
-  min-height: 54px;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 84px;
+  min-height: 38px;
+  padding: 4px 14px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--ink);
-  font: 600 .625rem/.75rem var(--font);
-  letter-spacing: -.1px;
+  color: #1a1a1a;
+  font: 500 0.84375rem/1.125rem var(--font);
+  letter-spacing: -0.02em;
   cursor: pointer;
 }
 
-.light-tab svg { inline-size: 18px; block-size: 18px; }
-.light-tab[aria-pressed="true"] { background: var(--light-selected-fill); color: var(--light-blue); }
-.light-tab:active { background: var(--light-fill-pressed); }
+.light-tab svg { inline-size: 16px; block-size: 16px; }
+.light-tab[aria-pressed="true"] {
+  background: #ffffff;
+  color: var(--light-blue);
+  font-weight: 600;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+.light-tab:active { opacity: 0.85; }
 
+/* Lists / Light / Grouped Table View (26px radius, #FFFFFF, 52px default rows, 16px inline padding, 0.12 inset hairline) */
+.light-grouped-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--light-group-radius);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.light-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 16px;
+  background: #ffffff;
+  color: var(--light-label-primary);
+  font: 400 1.0625rem/1.375rem var(--font);
+}
+
+.light-row--large {
+  min-height: 68px;
+  padding-block: 12px;
+}
+
+.light-row + .light-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  border-top: 1px solid var(--light-hairline);
+}
+
+.light-row-title {
+  font: 400 1.0625rem/1.375rem var(--font);
+  color: var(--light-label-primary);
+}
+
+.light-row-subtitle {
+  font: 400 .9375rem/1.125rem var(--font);
+  color: var(--light-label-secondary);
+}
+
+.light-row-detail {
+  font: 400 1.0625rem/1.375rem var(--font);
+  color: var(--light-label-secondary);
+}
+
+/* Lists / Internal / Light / Rows / Editing (22x22 circle selection indicator) */
+.light-check-circle {
+  position: relative;
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 11px;
+  border: 1.5px solid #bfbfbf;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+
+/* Text Fields / Light (52px height, 16px horizontal padding, 17/20px Medium, 1px #E5E5E5 bottom rule) */
 .light-input {
-  min-block-size: max(52px, 3rem);
+  min-block-size: 52px;
   padding: 0 16px;
   border: 0;
-  border-bottom: 1px solid #e5e5e5;
-  border-radius: 12px;
-  background: var(--light-fill);
+  border-bottom: 1px solid var(--light-separator-vibrant);
+  border-radius: 0;
+  background: transparent;
+  color: var(--light-label-primary);
   font: 500 1.0625rem/1.25rem var(--font);
 }
-textarea.light-input { padding-block: 16px; }
-.light-input::placeholder { color: var(--muted); opacity: 1; }
+textarea.light-input {
+  padding-block: 16px;
+  min-block-size: 84px;
+}
+.light-input::placeholder { color: var(--light-label-tertiary); opacity: 1; }
 
 .light-button, .light-symbol, .light-tab {
   transition: scale var(--light-press-duration) var(--light-spring),

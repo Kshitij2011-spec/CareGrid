@@ -38,8 +38,10 @@ function showSession(data, restored) {
   const hasAssignment = data.ref && !['waiting', 'reported', 'closed'].includes(step);
   get('active-crew-unit').textContent = data.unit ?? 'Crew unit';
   get('active-crew-incident').textContent = hasAssignment ? 'Incident ' + data.ref : 'No active assignment';
+  const notice = hasAssignment ? data.operation?.operatorNotice?.message : '';
   get('active-crew-stage').textContent = hasAssignment ? 'Dispatch status · ' +
-    (step && data.stage === 'Assigned' ? step.charAt(0).toUpperCase() + step.slice(1) : data.stage) : '';
+    (step && data.stage === 'Assigned' ? step.charAt(0).toUpperCase() + step.slice(1) : data.stage) +
+    (notice ? ' · ' + notice : '') : '';
   get('active-crew-pickup').textContent = hasAssignment ? data.operation?.pickup ?? '' : '';
 }
 

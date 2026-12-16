@@ -3,168 +3,462 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CareGrid Field · Home</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400..700&amp;display=swap">
 <link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="light-components.css?v=2">
+<link rel="stylesheet" href="light-components.css?v=3">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css">
 <style>
-  :root { --font: "Google Sans", system-ui, sans-serif; }
-  body { background: #e3ebf0; }
+  :root {
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  }
+  body {
+    background: radial-gradient(circle at 50% 0%, #ffffff 0%, #e9edf3 100%);
+    font-family: var(--font);
+    color: #000000;
+    -webkit-font-smoothing: antialiased;
+  }
   button, .maplibregl-map { font-family: var(--font); }
-  main { --sheet-height: min(100%, max(30%, calc(14rem + env(safe-area-inset-bottom)))); position: relative; isolation: isolate; max-width: 540px; height: 100dvh; margin: auto; overflow: hidden; background: #e6eee9; }
-  main[data-height="50"] { --sheet-height: min(100%, max(50%, calc(14rem + env(safe-area-inset-bottom)))); }
-  main[data-height="100"] { --sheet-height: 100%; }
-  #map { position: absolute; inset: 0 0 auto; height: max(0px, calc(100% - var(--drag-height, var(--sheet-height)) - 8px)); background: #e6eee9; }
-  header { position: absolute; z-index: 510; inset: max(12px, env(safe-area-inset-top)) 16px auto; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  :focus-visible { outline: 2px solid #007aff; outline-offset: 2px; }
+  #app {
+    --sheet-height: 30%;
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    max-width: 440px;
+    height: 100dvh;
+    margin: 0 auto;
+    overflow: hidden;
+    background: #edf1f4;
+    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  }
+  @media (max-width: 440px) {
+    #app { box-shadow: none; }
+  }
+  #app[data-height="50"] { --sheet-height: 50%; }
+  #app[data-height="100"] { --sheet-height: 100%; }
+  /* Full-bleed OpenFreeMap Positron stage inside the mobile-first canvas */
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; background: #edf1f4; z-index: 1; }
+  header {
+    position: absolute;
+    z-index: 510;
+    inset: max(12px, env(safe-area-inset-top)) 14px auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
   header > * { pointer-events: auto; }
   .profile-unit { display: flex; align-items: center; gap: 8px; }
-  .unit-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
-  .brand { border-radius: 24px; padding: 6px 14px; text-align: center; font-weight: 650; }
-  #locate { position: absolute; right: 16px; bottom: calc(var(--drag-height, var(--sheet-height)) + 28px); z-index: 502; }
-  #field-tabs { position: absolute; z-index: 520; left: 21px; bottom: calc(var(--drag-height, var(--sheet-height)) + 26px); }
-  main[data-height="100"]:not(.dragging) #field-tabs { left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
-  .map-zoom { display: flex; align-items: center; justify-content: center; inline-size: 110px; block-size: 48px; gap: 10px; border-radius: 999px; }
-  .map-zoom .light-symbol { inline-size: 44px; block-size: 44px; background: transparent; }
-  .sheet { --sheet-padding: 16px; --sheet-radius: var(--light-sheet-radius); position: absolute; z-index: 515; inset: auto 8px 8px; height: var(--drag-height, var(--sheet-height)); display: flex; flex-direction: column; padding: 0 var(--sheet-padding) calc(12px + env(safe-area-inset-bottom)); border-radius: var(--sheet-radius); box-shadow: 0 18px 46px rgb(0 0 0 / 25%); }
+  .unit-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+  .field-divider {
+    width: 1px;
+    height: 14px;
+    background: rgba(0, 0, 0, 0.12);
+  }
+  .brand { border-radius: 24px; padding: 6px 14px; text-align: center; font-weight: 600; }
+  #locate {
+    position: absolute;
+    right: 14px;
+    bottom: calc(var(--drag-height, var(--sheet-height)) + 16px);
+    z-index: 505;
+    inline-size: 44px;
+    block-size: 44px;
+  }
+  #field-tabs {
+    position: absolute;
+    z-index: 520;
+    left: 14px;
+    bottom: calc(var(--drag-height, var(--sheet-height)) + 16px);
+  }
+  #app[data-height="50"] #locate,
+  #app[data-height="50"] #field-tabs {
+    bottom: calc(var(--drag-height, 50%) + 16px);
+  }
+  #app[data-height="100"]:not(.dragging) #field-tabs {
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+  }
+  .map-zoom {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 3px 4px;
+    gap: 2px;
+    border-radius: 999px;
+  }
+  .map-zoom .light-symbol { inline-size: 38px; block-size: 38px; background: transparent; border: 0; }
+  .sheet {
+    --sheet-padding: 16px;
+    --sheet-radius: var(--light-sheet-radius);
+    position: absolute;
+    z-index: 515;
+    inset: auto 8px 8px;
+    min-height: 212px;
+    height: var(--drag-height, 30%);
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--sheet-padding) calc(14px + env(safe-area-inset-bottom));
+    border-radius: var(--sheet-radius);
+    box-shadow: var(--light-shadow-large);
+  }
+  #app[data-height="50"] .sheet {
+    height: var(--drag-height, 50%);
+  }
   @supports (corner-shape: squircle) {
     .sheet, .pickup-card, .handover-card, .light-sheet { corner-shape: squircle; }
   }
-  main[data-height="100"] .sheet { inset-inline: 0; inset-block-end: 0; border-radius: var(--light-sheet-large-radius) var(--light-sheet-large-radius) 0 0; padding-top: env(safe-area-inset-top); padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
-  main:not(.dragging) #map { transition: height var(--light-sheet-duration) var(--light-spring); }
+  #app[data-height="100"] .sheet {
+    inset: 0;
+    height: var(--drag-height, 100%);
+    border-radius: var(--light-sheet-large-radius) var(--light-sheet-large-radius) 0 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  main.dragging .sheet {
+    transition: none;
+  }
   main:not(.dragging) .sheet {
     transition-property: height, border-radius, left, right, bottom;
-    transition-duration: var(--light-sheet-duration);
+    transition-duration: 460ms;
     transition-timing-function: var(--light-spring);
   }
-  main:not(.dragging) #locate, main[data-height]:not([data-height="100"]):not(.dragging) #field-tabs { transition: bottom var(--light-sheet-duration) var(--light-spring); }
-  main.request-arriving :is(.title, #assignment, #request-actions) { animation: request-in var(--light-sheet-duration) var(--light-spring) both; }
-  @keyframes request-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  main:not(.dragging) #locate, main[data-height]:not([data-height="100"]):not(.dragging) #field-tabs { transition: bottom 460ms var(--light-spring); }
+  main.request-arriving :is(.title, #assignment, #request-actions) { animation: request-in 420ms cubic-bezier(.22, 1, .36, 1); }
+  main.request-arriving .grabber { flex-basis: 24px; padding: 2px 0; }
+  main.request-arriving .body { gap: 8px; }
+  main.request-arriving #assignment { gap: 6px; }
+  main.request-arriving .pickup-card { padding: 10px 14px; }
+  main.request-arriving .pickup-eta { padding: 5px 12px; font-size: .8125rem; }
+  main.request-arriving #request-details { min-height: 40px; padding: 9px 14px; font-size: 15px; }
+  main.request-arriving .dispatch-note { padding: 10px 14px; font-size: .8125rem; line-height: 1.32; }
+  main.request-arriving #incident-summary { display: none; }
+  @keyframes request-in {
+    0% { transform: translateY(14px); }
+    100% { transform: translateY(0); }
+  }
   @media (prefers-reduced-motion: reduce) {
-    main:not(.dragging) :is(.sheet, #map, #locate), main[data-height]:not([data-height="100"]):not(.dragging) #field-tabs { transition: none; }
+    main:not(.dragging) :is(.sheet, #locate), main[data-height]:not([data-height="100"]):not(.dragging) #field-tabs { transition: none; }
     main.request-arriving :is(.title, #assignment, #request-actions) { animation: none; }
   }
-  .grabber { flex: 0 0 44px; align-self: center; width: 76px; display: grid; justify-items: center; align-items: start; padding: 5px 0 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
+  .grabber {
+    flex: 0 0 34px;
+    align-self: stretch;
+    width: 100%;
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    padding: 6px 0 4px;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+  }
   .grabber:active { cursor: grabbing; }
-  .grabber::before { content: ""; width: 60px; height: 4px; border-radius: 2px; background: #85858d; }
-  .body { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+  .grabber::before { content: ""; width: 48px; height: 4px; border-radius: 2px; background: rgba(60, 60, 67, 0.28); }
+  .body { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: none; display: flex; flex-direction: column; gap: 14px; }
   .body::-webkit-scrollbar { display: none; }
-  .title { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
-  h1 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; letter-spacing: -.015em; }
-  .title h1 { font: 600 1.0625rem/1.375rem var(--font); letter-spacing: normal; }
-  main.assessing .title { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); padding-block-end: 8px; border-bottom: .5px solid var(--light-hairline); }
+  .title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 2px; }
+  h1 { font-size: 1.375rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.025em; }
+  .title h1 { font: 600 1.25rem/1.625rem var(--font); letter-spacing: -0.02em; color: #000000; }
+  main.assessing .title {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding-block: 4px 10px;
+    border-bottom: 0.5px solid var(--light-hairline);
+    backdrop-filter: blur(12px);
+  }
   main.assessing .body { scroll-padding-block-start: 3rem; }
-  .title .cg-status { font-size: .8125rem; line-height: 1.25; font-weight: 600; white-space: nowrap; }
-  .crew { display: flex; align-items: center; gap: 10px; }
-  .avatar { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--light-fill); color: var(--ink); }
-  .detail { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+  .title .cg-status {
+    font-size: 12px;
+    line-height: 1.3;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(118, 118, 128, 0.12);
+    color: rgba(60, 60, 67, 0.72);
+  }
+  .crew {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border-radius: var(--light-group-radius);
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+  }
+  .avatar { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(0, 122, 255, 0.10); color: #007aff; }
+  .detail {
+    padding: 16px 18px;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--light-group-radius);
+    background: #ffffff;
+    display: grid;
+    gap: 4px;
+  }
+  .detail h3 { font: 600 1.0625rem/1.375rem var(--font); color: #000000; }
+  .detail p { font: 400 .9375rem/1.35rem var(--font); }
   #assignment { display: grid; gap: 8px; }
-  .pickup-card { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--light-fill); border-radius: var(--light-group-radius); }
-  .pickup-card svg { flex: none; color: var(--action); }
-  .pickup-card h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 650; }
-  .pickup-card .cg-meta { font-size: .8125rem; line-height: 1.4; margin-top: 2px; }
-  .pickup-eta { width: fit-content; padding: 5px 12px; background: var(--ready-soft); color: var(--ready); border-radius: 999px; font-size: .9375rem; line-height: 1.35; font-weight: 650; }
-  .dispatch-note { font-size: .9375rem; line-height: 1.4; color: var(--muted); }
-  .dispatch-note strong { display: block; font-size: .8125rem; font-weight: 650; color: var(--ink); margin-bottom: 2px; }
-  .sheet > .light-button, .request-actions { flex: none; margin-top: 8px; width: 100%; }
+  .pickup-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--light-group-radius);
+  }
+  .pickup-card svg { flex: none; color: #d70015; }
+  .pickup-card h3 { font: 600 1.0625rem/1.3rem var(--font); color: #000000; }
+  .pickup-card .cg-meta { font-size: .875rem; line-height: 1.25; color: var(--light-label-secondary); margin-top: 2px; }
+  .pickup-eta {
+    width: fit-content;
+    padding: 6px 12px;
+    background: rgba(52, 199, 89, 0.14);
+    color: #155625;
+    border-radius: 999px;
+    font-size: .875rem;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+  .dispatch-note {
+    font-size: .875rem;
+    line-height: 1.38;
+    color: var(--light-label-secondary);
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--light-group-radius);
+  }
+  .dispatch-note strong { display: block; font-size: .8125rem; font-weight: 600; color: #000000; margin-bottom: 3px; }
+  .sheet > .light-button, .request-actions { flex: none; margin-top: 6px; width: 100%; }
   .request-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #map-message { position: absolute; z-index: 500; top: 34%; left: 16px; right: 16px; text-align: center; }
-  .unit-marker { display: grid; place-items: center; }
-  .unit-marker::before { content: ""; width: 22px; height: 22px; border: 4px solid white; border-radius: 50%; background: var(--action); box-shadow: 0 2px 8px #10283d55; }
-  .unit-marker span { position: absolute; bottom: 28px; white-space: nowrap; background: var(--surface); color: var(--ink); padding: 4px 9px; border-radius: 8px; font: 600 .75rem var(--font); box-shadow: 0 2px 8px #10283d25; }
-  .pickup-marker { display: grid; justify-items: center; color: var(--unavailable); }
-  .pickup-marker svg { filter: drop-shadow(0 2px 3px #10283d55); }
-  .pickup-marker span { position: absolute; bottom: 38px; white-space: nowrap; color: var(--ink); background: white; padding: 4px 9px; border-radius: 999px; font: 700 .75rem var(--font); box-shadow: 0 2px 8px #10283d25; }
+  .unit-marker { display: grid; place-items: center; position: relative; }
+  .unit-marker.is-moving::after { content: ""; position: absolute; width: 36px; height: 36px; border-radius: 50%; background: rgba(0, 122, 255, 0.24); animation: unit-beacon 2.2s ease-out infinite; z-index: -1; }
+  @keyframes unit-beacon { 0% { transform: scale(.65); opacity: .78; } 100% { transform: scale(1.65); opacity: 0; } }
+  .unit-marker::before { content: ""; width: 22px; height: 22px; border: 4px solid white; border-radius: 50%; background: #007aff; box-shadow: 0 2px 10px rgba(0, 122, 255, 0.42); }
+  .unit-marker span { position: absolute; bottom: 28px; white-space: nowrap; background: #1d1d1f; color: #ffffff; padding: 4px 10px; border-radius: 999px; font: 600 .75rem var(--font); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22); }
+  .pickup-marker { display: grid; justify-items: center; color: #d70015; }
+  main.request-arriving .pickup-marker svg { animation: pickup-pulse 2s ease-in-out infinite; transform-origin: center bottom; }
+  @keyframes pickup-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  .pickup-marker svg { filter: drop-shadow(0 3px 6px rgba(215, 0, 21, 0.35)); }
+  .pickup-marker span { position: absolute; bottom: 38px; white-space: nowrap; color: #1d1d1f; background: rgba(255, 255, 255, 0.96); padding: 4px 10px; border-radius: 999px; font: 600 .75rem var(--font); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); }
   @media (max-height: 699px) {
     .pickup-marker span { bottom: 6px; left: calc(100% + 4px); }
-    .title { margin-bottom: 8px; }
-    .pickup-card { padding-block: 8px; }
+    .title { margin-bottom: 4px; }
+    .pickup-card { padding-block: 10px; }
   }
-  dialog.light-sheet { width: min(24rem, calc(100% - 32px)); padding: 16px; border: .5px solid var(--light-hairline); border-radius: var(--light-sheet-radius); color: var(--ink); }
-  #dispatch-dialog { width: min(300px, calc(100% - 32px)); padding: 14px; background: var(--light-glass); backdrop-filter: blur(30px); box-shadow: 0 18px 46px rgb(0 0 0 / 25%); }
-  #dispatch-dialog h2 { font: 600 1.0625rem/1.375rem var(--font); }
-  #dispatch-dialog p { font: 400 1.0625rem/1.375rem var(--font); }
+  dialog.light-sheet {
+    width: min(26rem, calc(100% - 32px));
+    padding: 20px;
+    border: .5px solid rgba(255, 255, 255, 0.96);
+    border-radius: 34px;
+    color: #000000;
+  }
+  #dispatch-dialog {
+    width: min(320px, calc(100% - 32px));
+    padding: 14px;
+    border-radius: 34px;
+    background: var(--light-glass);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: var(--light-shadow-large);
+  }
+  #dispatch-dialog .cg-stack { gap: 10px; padding: 8px 8px 10px; }
+  #dispatch-dialog h2 { font: 600 1.0625rem/1.375rem var(--font); color: #000000; }
+  #dispatch-dialog p { font: 400 1rem/1.375rem var(--font); color: var(--light-label-secondary); }
   #dispatch-dialog .light-button { min-height: 48px; padding: 12px 16px; }
-  #field-entry { padding: max(24px, env(safe-area-inset-top)) 16px 24px; overflow: auto; }
-  #field-entry .cg-stack { gap: 8px; }
+  /* Entry screen styled to mirror Welcome & Apple Sheet aesthetics */
+  #field-entry {
+    min-height: 100dvh;
+    padding: 32px 16px;
+    overflow: auto;
+    background: radial-gradient(circle at 50% 0%, #ffffff 0%, #f2f2f7 68%);
+    display: grid;
+    place-items: center;
+  }
+  #field-entry > section {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 24px;
+    border-radius: 34px;
+    background: rgba(242, 242, 247, 0.88);
+    border: 0.5px solid rgba(255, 255, 255, 0.96);
+    box-shadow: var(--light-shadow-large);
+    backdrop-filter: blur(26px) saturate(180%);
+    gap: 16px;
+    animation: stage-in 340ms cubic-bezier(.22, 1, .36, 1);
+  }
+  #field-entry #crew-entry-form {
+    background: #ffffff;
+    border-radius: var(--light-group-radius);
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    padding: 18px;
+    gap: 12px;
+  }
   .profile-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   main[data-height="100"].assessing .sheet { padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-  .assessment { display: grid; gap: 16px; }
+  .assessment { display: grid; gap: 14px; }
   .assessment fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-  .assessment legend, .assessment label[for="assessment-note"] { display: block; margin-bottom: 6px; font-weight: 650; }
-  .assessment textarea { display: block; min-height: 80px; resize: vertical; }
-  .capabilities { display: grid; gap: 6px; }
-  .capability { display: flex; min-height: 52px; gap: 12px; align-items: center; background: var(--light-fill); border-radius: 16px; padding: 8px 16px; }
-  .capability input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--light-blue); }
+  .assessment legend, .assessment label[for="assessment-note"] { display: block; margin-bottom: 6px; padding-inline: 8px; font: 600 .875rem/1.25rem var(--font); color: rgba(60, 60, 67, 0.68); }
+  .assessment textarea {
+    display: block;
+    min-height: 84px;
+    resize: vertical;
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    border-radius: var(--light-group-radius);
+    padding: 14px 16px;
+  }
+  .capabilities {
+    display: grid;
+    gap: 0;
+    border-radius: var(--light-group-radius);
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+  }
+  .capability {
+    position: relative;
+    display: flex;
+    min-height: 52px;
+    gap: 14px;
+    align-items: center;
+    background: #ffffff;
+    padding: 0 16px;
+    font: 400 1.0625rem/1.375rem var(--font);
+    color: #000000;
+    cursor: pointer;
+  }
+  .capability + .capability::before { content: ""; position: absolute; top: 0; left: 52px; right: 16px; border-top: 1px solid var(--light-hairline); }
+  .capability input, .alternative-option input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    inline-size: 22px;
+    block-size: 22px;
+    margin: 0;
+    border-radius: 11px;
+    border: 1.5px solid #bfbfbf;
+    background-color: #ffffff;
+    cursor: pointer;
+  }
+  .capability input:checked, .alternative-option input:checked {
+    border-color: #0088ff;
+    background-color: #0088ff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+    background-size: 13px 13px;
+    background-position: center;
+    background-repeat: no-repeat;
+    animation: check-pop 220ms cubic-bezier(.22, 1, .36, 1);
+  }
+  @keyframes check-pop {
+    0% { transform: scale(0.84); }
+    60% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
   .body { overscroll-behavior: contain; }
-  .request-actions { position: relative; padding-top: 8px; border-top: .5px solid var(--light-hairline); background: var(--surface); }
-  .pickup-eta.is-driving { width: 100%; font-size: clamp(1.35rem, 5vw, 1.8rem); font-variant-numeric: tabular-nums; padding: 8px 14px; }
-  .assessment-footer { flex: none; display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; padding-top: 8px; background: var(--surface); }
+  .request-actions { position: relative; padding-top: 8px; border-top: .5px solid var(--light-hairline); }
+  .pickup-eta.is-driving { width: 100%; font-size: clamp(1.25rem, 4vw, 1.55rem); font-variant-numeric: tabular-nums; padding: 10px 16px; }
+  .assessment-footer { flex: none; display: grid; grid-template-columns: 1fr 1.15fr; gap: 8px; padding-top: 6px; }
+  .assessment-footer .light-button { padding-inline: 14px; font-size: 16px; white-space: nowrap; }
   .dispatch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .dispatch-actions button { flex: 1 1 auto; font-size: .875rem; }
-  #dispatch-detail { display: grid; gap: 8px; }
-  .hospital-list { display: grid; gap: 0; padding: 0; margin: 0; list-style: none; border-radius: var(--light-group-radius); background: var(--surface); }
-  main.hospital-results:not(.hospital-preview) .sheet { background: var(--light-fill); }
-  .hospital-row { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) max-content; align-items: center; min-height: 52px; gap: 8px; padding: 8px 16px; font: 400 1.0625rem/1.375rem var(--font); }
+  .dispatch-actions button { flex: 1 1 auto; font-size: .9375rem; }
+  #dispatch-detail { display: grid; gap: 10px; }
+  .hospital-list {
+    display: grid;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    border-radius: var(--light-group-radius);
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+  }
+  .hospital-row { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) max-content; align-items: center; min-height: 68px; gap: 8px 14px; padding: 14px 16px; font: 400 1.0625rem/1.375rem var(--font); }
   .hospital-row:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
   .hospital-row:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
-  .hospital-row + .hospital-row::before { content: ""; position: absolute; inset: 0 16px auto 48px; border-top: .5px solid var(--light-hairline); }
+  .hospital-row + .hospital-row::before { content: ""; position: absolute; inset: 0 16px auto 54px; border-top: 1px solid var(--light-hairline); }
   .hospital-row-hit { position: absolute; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
-  .hospital-row:has(.hospital-row-hit:hover) { box-shadow: inset 0 0 0 1px var(--light-blue); }
-  .hospital-row:has(.hospital-row-hit:active) { background: var(--light-selected-fill); }
-  .hospital-row[data-recommended="true"] { background: var(--action-soft); }
+  .hospital-row:has(.hospital-row-hit:hover) { background: rgba(0, 122, 255, 0.04); }
+  .hospital-row:has(.hospital-row-hit:active) { background: rgba(0, 122, 255, 0.08); }
+  .hospital-row[data-recommended="true"] { background: rgba(0, 122, 255, 0.06); }
   .hospital-travel { display: grid; justify-items: end; line-height: 1.15; color: var(--light-blue); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .hospital-travel .cg-meta { color: inherit; }
-  .hospital-travel strong { font-size: 1.0625rem; }
-  .hospital-rank { display: grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 50%; background: var(--surface); font-size: .8125rem; font-weight: 700; color: var(--light-blue); }
-  .hospital-evidence { grid-column: 2 / -1; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: .8125rem; line-height: 1.3; }
+  .hospital-travel strong { font-size: 1.0625rem; font-weight: 600; }
+  .hospital-rank { display: grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 50%; background: #1d1d1f; font-size: .75rem; font-weight: 700; color: #ffffff; }
+  .hospital-evidence { grid-column: 2 / -1; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: .8125rem; line-height: 1.35; }
   .evidence-item { display: grid; grid-template-columns: 1em minmax(0, 1fr); align-items: baseline; gap: 5px; }
   .evidence-available { color: var(--ready); }
   .evidence-review { color: var(--review); }
   .evidence-unavailable { color: var(--unavailable); }
-  .hospital-note { margin: 0 0 6px; }
-  main[data-height="30"] :is(.hospital-evidence, .hospital-note) { display: none; }
-  main.hospital-results[data-height="30"] { --sheet-height: min(calc(100% - min(208px, 40%)), max(30%, calc(15.5rem + env(safe-area-inset-bottom)))); }
-  main.hospital-results[data-height="50"] { --sheet-height: min(calc(100% - min(208px, 40%)), max(50%, calc(14rem + env(safe-area-inset-bottom)))); }
-  main.hospital-results[data-height="30"] .title { margin-bottom: 4px; }
-  main.hospital-results[data-height="30"] .hospital-row { padding-block: 3px; }
+  .hospital-note { margin: 0 4px 2px; }
+  @media (max-width: 767px) {
+    main[data-height="30"] :is(.hospital-evidence, .hospital-note) { display: none; }
+    main.hospital-results[data-height="30"] { --sheet-height: min(calc(100% - min(208px, 40%)), max(30%, calc(15.5rem + env(safe-area-inset-bottom)))); }
+    main.hospital-results[data-height="50"] { --sheet-height: min(calc(100% - min(208px, 40%)), max(50%, calc(14rem + env(safe-area-inset-bottom)))); }
+    main.hospital-results[data-height="30"] .title { margin-bottom: 4px; }
+    main.hospital-results[data-height="30"] .hospital-row { padding-block: 6px; }
+  }
   main.hospital-results .body { scroll-padding-block-end: 8px; }
   main.hospital-results:not(.hospital-preview) .body { max-block-size: var(--hospital-list-peek, none); }
   main.hospital-results:not(.hospital-preview) #edit-assessment { margin-top: auto; }
   .hospital-marker { display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: transparent; color: var(--light-blue); font-weight: 700; cursor: pointer; white-space: nowrap; }
-  .hospital-marker-number { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid white; border-radius: 50% 50% 50% 12%; background: var(--light-blue); color: white; box-shadow: var(--light-shadow); }
-  .hospital-marker-name { padding: 3px 7px; border-radius: 999px; background: white; font-size: .75rem; box-shadow: var(--light-shadow); }
-  .hospital-marker[aria-pressed="true"] .hospital-marker-name { background: var(--light-blue); color: white; }
-  .hospital-detail { display: grid; gap: 8px; }
-  .transport { display: grid; gap: 8px; }
-  .transport-eta { padding: 12px 16px; border-radius: 20px; background: var(--action-soft); color: var(--light-blue); }
-  .transport-eta strong { display: block; font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .transport-readiness { padding: 8px 16px; border-radius: 16px; background: var(--light-fill); }
-  .handover-card { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--light-group-radius); background: var(--light-fill); }
-  .handover-card h3 { font: 600 .9375rem/1.25rem var(--font); }
+  .hospital-marker-number { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid white; border-radius: 50% 50% 50% 12%; background: #007aff; color: white; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+  .hospital-marker-name { padding: 3px 9px; border-radius: 999px; background: white; color: #1d1d1f; font-size: .75rem; font-weight: 600; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); }
+  .hospital-marker[aria-pressed="true"] .hospital-marker-name { background: #007aff; color: white; }
+  .hospital-detail { display: grid; gap: 10px; }
+  #detail-evidence {
+    padding: 14px 16px;
+    border-radius: var(--light-group-radius);
+    background: #ffffff;
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+  }
+  .transport { display: grid; gap: 10px; }
+  .transport-eta { padding: 14px 18px; border-radius: var(--light-group-radius); background: rgba(0, 122, 255, 0.10); color: #005fc7; }
+  .transport-eta strong { display: block; font-size: clamp(1.5rem, 4.5vw, 1.85rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .transport-readiness { padding: 14px 16px; border-radius: var(--light-group-radius); background: #ffffff; border: 0.5px solid rgba(0, 0, 0, 0.06); }
+  .handover-card { display: grid; gap: 8px; padding: 16px 18px; border-radius: var(--light-group-radius); background: #ffffff; border: 0.5px solid rgba(0, 0, 0, 0.06); }
+  .handover-card h3 { font: 600 1rem/1.3rem var(--font); color: #000000; }
   .handover-card p { overflow-wrap: anywhere; }
-  .handover-fields { display: grid; gap: 4px; }
+  .handover-fields { display: grid; gap: 8px; background: #ffffff; border-radius: var(--light-group-radius); border: 0.5px solid rgba(0, 0, 0, 0.06); padding: 16px; }
   .completion-actions { grid-template-columns: minmax(0, 1fr); }
-  .transport-disruption { padding: 8px 16px; border-radius: 16px; background: var(--review-soft); color: var(--review); }
-  .disruption-actions { flex: none; display: flex; gap: 8px; padding-top: 8px; background: var(--surface); }
-  .disruption-actions button { flex: 1 1 0; font-size: .875rem; }
-  .alternative-option { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 48px; padding: 8px; border-radius: 12px; background: var(--light-fill); }
-  .alternative-option:has(input:checked) { outline: 2px solid var(--light-blue); outline-offset: -2px; }
+  .transport-disruption { padding: 14px 16px; border-radius: var(--light-group-radius); background: var(--review-soft); color: var(--review); }
+  .disruption-actions { flex: none; display: flex; gap: 8px; padding-top: 6px; }
+  .disruption-actions button { flex: 1 1 0; font-size: .9375rem; }
+  .alternative-option { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; min-height: 56px; padding: 12px 16px; background: #ffffff; cursor: pointer; }
+  .alternative-option + .alternative-option::before { content: ""; position: absolute; top: 0; left: 52px; right: 16px; border-top: 1px solid var(--light-hairline); }
   .alternative-option span { display: grid; }
-  #hospital-alternatives { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
-  #hospital-alternatives legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+  #hospital-alternatives { margin: 0; padding: 0; border: 0; min-inline-size: 0; border-radius: var(--light-group-radius); overflow: hidden; border: 0.5px solid rgba(0, 0, 0, 0.06); background: #ffffff; }
+  #hospital-alternatives legend { padding: 0 8px 8px; font-weight: 600; color: rgba(60, 60, 67, 0.72); font-size: .875rem; }
   .closure-marker { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--review-soft); color: var(--review); border: 2px solid var(--review); font-weight: 700; }
-  main.hospital-preview .sheet { padding-top: 16px; }
-  .hospital-detail-header { display: flex; justify-content: space-between; gap: 10px; }
-  .hospital-detail-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; background: var(--surface); }
-  .hospital-detail-actions button { flex: 1 1 auto; font-size: .875rem; }
-  #assessment-summary { gap: 6px; }
-  .stage-in, dialog[open] { animation: stage-in var(--light-sheet-duration) var(--light-spring) both; }
-  @keyframes stage-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  main.hospital-preview .sheet { padding-top: 18px; }
+  .hospital-detail-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; background: #ffffff; border-radius: var(--light-group-radius); border: 0.5px solid rgba(0, 0, 0, 0.06); }
+  .hospital-detail-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 6px; }
+  .hospital-detail-actions button { flex: 1 1 auto; font-size: .9375rem; }
+  #assessment-summary { gap: 10px; }
+  .stage-in, dialog[open] { animation: stage-in 260ms cubic-bezier(.22, 1, .36, 1); }
+  @keyframes stage-in { from { transform: translateY(6px); } to { transform: translateY(0); } }
   @media (prefers-reduced-motion: reduce) { .stage-in, dialog[open] { animation: none; } }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     #dispatch-dialog { background: var(--surface); backdrop-filter: none; }
   }
-  dialog::backdrop { background: rgb(0 0 0 / 40%); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.24); backdrop-filter: blur(8px); }
   [hidden] { display: none !important; }
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -205,9 +499,14 @@
   <header>
     <div class="profile-unit">
       <button type="button" id="profile" class="light-symbol light-glass" aria-label="Driver profile">
-        <svg width="25" height="25" aria-hidden="true"><use href="#person-symbol"/></svg>
+        <svg width="22" height="22" aria-hidden="true"><use href="#person-symbol"/></svg>
       </button>
-      <span class="unit-badge light-glass"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h11v13H3zm11 5h4l3 4v4h-7M6 11h5m-2.5-2.5v5"/><circle cx="7" cy="19" r="2" fill="white"/><circle cx="17" cy="19" r="2" fill="white"/></svg>AMB-12</span>
+      <div class="unit-badge light-glass">
+        <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="7" fill="#007aff"/><path d="M16 9v14M9 16h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+        <span>Field</span>
+        <span class="field-divider" aria-hidden="true"></span>
+        <span style="color:#007aff">AMB-12</span>
+      </div>
     </div>
     <div class="map-zoom light-glass" role="group" aria-label="Map zoom">
       <button type="button" id="zoom-in" class="light-symbol" aria-label="Zoom in"><svg width="20" height="20" aria-hidden="true"><use href="#plus-symbol"/></svg></button>
@@ -414,8 +713,27 @@
     [72.870048,19.081816], [72.869129,19.082247]
   ];
   const point = demoRoute[0];
-  function defaultCamera() {
-    return { center: [72.8746, 19.0798], zoom: get('app').clientHeight < 700 ? 13.15 : 13.5 };
+  const app = get('app');
+  const sheet = app.querySelector('.sheet');
+  const grabber = get('grabber');
+  const stops = [30, 50, 100];
+  const stopNames = ['Compact', 'Half screen', 'Full screen'];
+  let currentStop = 0;
+  let drag;
+  let available = false;
+  let requestState = null;
+  function mobileMapPadding(stopOverride) {
+    const h = app?.clientHeight || window.innerHeight || 844;
+    const stopPct = stops[stopOverride ?? currentStop] ?? 30;
+    const sheetPx = stopPct === 100 ? Math.round(h * 0.5) : Math.max(212, Math.round(h * stopPct / 100));
+    return { top: 76, bottom: sheetPx + 24, left: 32, right: 32 };
+  }
+  function defaultCamera(stopOverride) {
+    return {
+      center: [72.8746, 19.0798],
+      zoom: (app?.clientHeight || 844) < 700 ? 12.95 : 13.3,
+      padding: mobileMapPadding(stopOverride),
+    };
   }
   const routeData = {
     type: 'Feature',
@@ -482,15 +800,7 @@
     get('zoom-in').disabled = true;
     get('zoom-out').disabled = true;
   }
-  const app = get('app');
-  const sheet = app.querySelector('.sheet');
-  const grabber = get('grabber');
-  const stops = [30, 50, 100];
-  const stopNames = ['Compact', 'Half screen', 'Full screen'];
-  let currentStop = 0;
-  let drag;
-  let available = false;
-  let requestState = null;
+  // Drag and snap controller states below (stops/app/sheet already initialized above map camera setup)
   let showingRequestDetails = false;
   let requestTimer;
   let pickupMarker;
@@ -558,7 +868,7 @@
         fromLat + (toLat - fromLat) * localProgress
       ];
       if (!reducedMotion) ambulanceMarker?.setLngLat(position);
-      if (now - lastRouteUpdate >= (reducedMotion ? 1000 : 120) || progress === 1) {
+      if (now - lastRouteUpdate >= (reducedMotion ? 1000 : 0) || progress === 1) {
         if (reducedMotion) ambulanceMarker?.setLngLat(position);
         updateRoute(progress < 1 ? {
           ...routeData, geometry: { type: 'LineString', coordinates: [position, ...route.slice(segment)] }
@@ -605,11 +915,9 @@
       bounds.extend(pickup.point);
       hospitals.forEach(hospital => bounds.extend(hospital.route.at(-1)));
     }
-    const attribution = get('map').querySelector('.maplibregl-ctrl-attrib');
-    const label = get('map').querySelector('.hospital-marker-name');
-    const bottom = Math.max(72, (attribution?.offsetHeight ?? 0) + (label?.offsetHeight ?? 20) + 24);
+    const pad = mobileMapPadding();
     return map.cameraForBounds(bounds, {
-      padding: { top: 80, bottom, left: 64, right: 64 }, maxZoom: 13
+      padding: pad, maxZoom: 13
     }) ?? { center: [72.8728, 19.0837], zoom: 11 };
   }
   sheet.addEventListener('transitionend', event => {
@@ -618,8 +926,11 @@
       map.jumpTo(hospitalCamera());
     }
   });
-  get('locate').onclick = () => map?.jumpTo(requestState === 'assessment-ready' ? hospitalCamera() :
-    idleLocation ? { ...defaultCamera(), center: idleLocation } : defaultCamera());
+  get('locate').onclick = () => map?.easeTo({
+    ...(requestState === 'assessment-ready' ? hospitalCamera() :
+      idleLocation ? { ...defaultCamera(), center: idleLocation } : defaultCamera()),
+    duration: 550,
+  });
   const resultsBody = get('sheet-content');
   function sizeHospitalListPeek() {
     resultsBody.style.removeProperty('--hospital-list-peek');
@@ -653,9 +964,6 @@
   get('requests-view').onclick = () => { if (currentStop === 0) expand(1); };
 
   function expand(index) {
-    if (showingHandover) index = 2;
-    else if (selectedHospital) index = 1;
-    else if (requestState === 'assessment-ready') index = Math.min(index, 1);
     currentStop = index;
     app.dataset.height = stops[index];
     grabber.setAttribute('aria-label', 'Resize bottom sheet. ' + stopNames[index] + '.');
@@ -663,16 +971,16 @@
     get('requests').hidden = index === 0 || Boolean(requestState);
     get('map-view').setAttribute('aria-pressed', String(index === 0));
     get('requests-view').setAttribute('aria-pressed', String(index !== 0));
-    app.querySelector('header').inert = index === 2;
-    get('map').inert = index === 2;
-    get('locate').hidden = index === 2;
+    const fullScreen = index === 2;
+    app.querySelector('header').inert = fullScreen;
+    get('map').inert = fullScreen;
+    get('locate').hidden = fullScreen;
   }
 
   function receiveRequest() {
     if (idleLocation) {
       idleLocation = undefined;
       ambulanceMarker?.setLngLat(point);
-      map?.jumpTo(defaultCamera());
     }
     requestState = 'incoming';
     showingRequestDetails = false;
@@ -680,6 +988,8 @@
     get('pickup-estimate').textContent = (routeDistances.at(-1) * 111.2).toFixed(1) +
       ' km · Estimated pickup at ' + new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
         .format(Date.now() + pickup.minutes * 60000);
+    app.classList.remove('request-arriving');
+    void app.offsetWidth;
     app.classList.add('request-arriving');
     if (drag) finishDrag({ pointerId: drag.pointerId }, true);
     get('pickup-name').textContent = pickup.name;
@@ -688,6 +998,7 @@
     get('pickup-eta').classList.remove('is-driving');
     get('dispatch-note').textContent = pickup.report;
     if (map) {
+      pickupMarker?.remove();
       const marker = document.createElement('div');
       marker.className = 'pickup-marker';
       marker.setAttribute('role', 'img');
@@ -697,6 +1008,8 @@
       marker.append(app.querySelector('.pickup-card svg').cloneNode(true), label);
       pickupMarker = new maplibregl.Marker({ element: marker, anchor: 'bottom' }).setLngLat(pickup.point).addTo(map);
       if (map.getLayer('demo-pickup-route')) map.setLayoutProperty('demo-pickup-route', 'visibility', 'visible');
+      const bounds = new maplibregl.LngLatBounds().extend(point).extend(pickup.point);
+      map.fitBounds(bounds, { padding: mobileMapPadding(1), maxZoom: 13.6, duration: 550 });
     }
     renderAvailability();
     expand(1);
@@ -791,56 +1104,73 @@
 
   grabber.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
-    grabber.setPointerCapture(event.pointerId);
+    try { grabber.setPointerCapture(event.pointerId); } catch {}
     const viewport = app.clientHeight;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const bottomPadding = currentStop === 2 ? 70 : 12;
-    const safeBottom = Math.max(0, parseFloat(getComputedStyle(sheet).paddingBottom) - bottomPadding);
-    const limit = requestState === 'assessment-ready' ? viewport - Math.min(208, viewport * .4) : viewport;
-    const minHeight = Math.min(limit, (requestState === 'assessment-ready' ? 15.5 : 14) * rem + safeBottom);
+    const minHeight = Math.max(212, viewport * 0.30);
     drag = {
       pointerId: event.pointerId,
       startY: event.clientY,
       startHeight: sheet.getBoundingClientRect().height,
-      heights: stops.map(stop => Math.min(limit, Math.max(minHeight, viewport * stop / 100))),
-      viewport: requestState === 'assessment-ready' ? Math.min(limit, Math.max(minHeight, viewport / 2)) : viewport,
+      heights: [minHeight, Math.max(minHeight + 40, viewport * 0.50), viewport],
+      samples: [{ y: event.clientY, t: performance.now() }],
       moved: false
     };
     app.classList.add('dragging');
     app.style.setProperty('--drag-height', drag.startHeight + 'px');
   });
 
-  grabber.addEventListener('pointermove', event => {
+  function handleDragMove(event) {
     if (event.pointerId !== drag?.pointerId) return;
     const delta = drag.startY - event.clientY;
     if (!drag.moved && Math.abs(delta) < 6) return;
     drag.moved = true;
-    drag.height = Math.max(drag.heights[0], Math.min(drag.viewport, drag.startHeight + delta));
+    const now = performance.now();
+    drag.samples.push({ y: event.clientY, t: now });
+    while (drag.samples.length > 2 && now - drag.samples[0].t > 120) drag.samples.shift();
+    drag.height = Math.max(drag.heights[0], Math.min(drag.heights[2], drag.startHeight + delta));
     app.style.setProperty('--drag-height', drag.height + 'px');
-  });
+  }
 
   function finishDrag(event, cancelled = false) {
     if (event.pointerId !== drag?.pointerId) return;
-    if (drag.moved && !cancelled) {
-      const nearest = drag.heights.reduce((best, height, index) =>
-        Math.abs(height - drag.height) < Math.abs(drag.heights[best] - drag.height) ? index : best,
-        currentStop
-      );
-      expand(nearest);
-    }
+    const activeDrag = drag;
     drag = undefined;
+    try { grabber.releasePointerCapture(event.pointerId); } catch {}
+    if (activeDrag.moved && !cancelled) {
+      const oldest = activeDrag.samples[0];
+      const latest = activeDrag.samples[activeDrag.samples.length - 1];
+      const dt = Math.max(16, latest.t - oldest.t);
+      const velocity = ((oldest.y - latest.y) / dt) * 1000;
+      let targetStop;
+      if (velocity > 900) {
+        targetStop = 2;
+      } else if (velocity < -900) {
+        targetStop = 0;
+      } else if (velocity > 260) {
+        targetStop = activeDrag.height > activeDrag.heights[1] ? 2 : Math.min(2, currentStop + 1);
+      } else if (velocity < -260) {
+        targetStop = activeDrag.height < activeDrag.heights[1] ? 0 : Math.max(0, currentStop - 1);
+      } else {
+        const projected = activeDrag.height + velocity * 0.14;
+        targetStop = activeDrag.heights.reduce((best, height, index) =>
+          Math.abs(height - projected) < Math.abs(activeDrag.heights[best] - projected) ? index : best,
+          currentStop
+        );
+      }
+      expand(targetStop);
+    }
     app.classList.remove('dragging');
     // Commit the held height with transitions enabled before releasing to its detent.
     sheet.getBoundingClientRect();
     app.style.removeProperty('--drag-height');
   }
-  grabber.addEventListener('pointerup', event => {
+  window.addEventListener('pointermove', handleDragMove);
+  window.addEventListener('pointerup', event => {
     const tapped = event.pointerId === drag?.pointerId && !drag.moved;
-    finishDrag(event);
+    finishDrag(event, false);
     if (tapped) expand((currentStop + 1) % stops.length);
   });
-  grabber.addEventListener('pointercancel', event => finishDrag(event, true));
-  grabber.addEventListener('lostpointercapture', event => finishDrag(event, true));
+  window.addEventListener('pointercancel', event => finishDrag(event, true));
   grabber.addEventListener('click', event => {
     if (event.detail === 0) expand((currentStop + 1) % stops.length);
   });
@@ -874,7 +1204,7 @@
     app.classList.toggle('assessing', arrived);
     app.classList.toggle('hospital-results', assessmentReady);
     app.classList.toggle('hospital-preview', Boolean(selectedHospital));
-    grabber.hidden = arrived || Boolean(selectedHospital);
+    grabber.hidden = false;
     get('field-tabs').hidden = assessmentFlow;
     get('assessment').hidden = !arrived;
     get('assessment-summary').hidden = !assessmentReady || Boolean(selectedHospital);
@@ -936,6 +1266,7 @@
     get('arrive-pickup').textContent = pickupReview ? 'Resume assessment' : 'Arrived at pickup';
     get('unit-status').textContent = available ? 'Available for emergency assignments' : 'Off duty';
     get('queue').textContent = available ? 'No emergency requests yet.' : 'Go available to start waiting for dispatch.';
+    ambulanceMarker?.getElement().classList.toggle('is-moving', (accepted && !arrivalReady) || (transporting && !transportReached && !disruptionDecision));
     get('availability').textContent = available ? 'Go off duty' : 'Go available';
     get('availability').classList.toggle('light-button--bordered', available);
   }
@@ -1239,25 +1570,32 @@
       renderAvailability();
     }, 2500);
   };
+  let incidentNum = 14;
+  function currentCaseRef() {
+    return 'CG-0' + incidentNum;
+  }
   get('complete-incident').onclick = () => {
     if (!hospitalAcknowledged || incidentCompleted) return;
     incidentCompleted = new Date();
-    get('completion-time').textContent = 'CG-014 · Closed at ' + handoverTime.format(incidentCompleted);
+    get('completion-time').textContent = currentCaseRef() + ' · Closed at ' + handoverTime.format(incidentCompleted);
     renderAvailability();
     resultsBody.scrollTop = resultsBody.scrollHeight;
     get('heading').focus({ preventScroll: true });
   };
   get('return-available').onclick = () => {
     if (!incidentCompleted) return;
-    lastCompletion = 'Last completed · CG-014 · ' + selectedHospital.name;
+    lastCompletion = 'Last completed · ' + currentCaseRef() + ' · ' + selectedHospital.name;
+    incidentNum += 1;
     idleLocation = selectedHospital.route.at(-1);
     get('last-completion').textContent = lastCompletion;
     clearActiveIncident();
+    get('incident-summary').textContent = currentCaseRef() + ' · One person reported';
     available = true;
     renderAvailability();
     expand(0);
     get('locate').click();
     get('heading').focus({ preventScroll: true });
+    requestTimer = setTimeout(receiveRequest, 2400);
   };
   get('profile').onclick = () => get('driver').showModal();
   function clearActiveIncident() {

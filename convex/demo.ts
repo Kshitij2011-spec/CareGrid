@@ -235,6 +235,8 @@ export const command = mutation({
         "navigate_pickup",
         "arrive_pickup",
         "assess",
+        "ping_dispatch",
+        "record_handover",
       ],
       Dispatch: [
         ...common,
@@ -242,6 +244,7 @@ export const command = mutation({
         "assign_unit",
         "provisional",
         "close_incident",
+        "next_emergency",
         "phone",
         "switch",
         "transfer",

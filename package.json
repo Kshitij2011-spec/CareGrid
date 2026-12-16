@@ -8,7 +8,9 @@
   "scripts": {
     "test": "node --test docs/caregrid/rules.test.mjs tests/domain.mjs tests/field-entry.mjs",
     "dev": "convex dev",
-    "build": "tsc -p convex/tsconfig.json --noEmit",
+    "dev:web": "vite",
+    "build": "tsc -p convex/tsconfig.json --noEmit && tsc -p tsconfig.app.json --noEmit",
+    "build:web": "vite build && node scripts/build-field.mjs",
     "integration": "node tests/server.mjs",
     "build:field": "node scripts/build-field.mjs"
   },
@@ -16,12 +18,20 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "convex": "^1.51.2"
+    "convex": "^1.51.2",
+    "lucide-react": "^1.93.0",
+    "maplibre-gl": "^6.22.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "prettier": "^3.10.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
   },
   "type": "module",
   "private": true
