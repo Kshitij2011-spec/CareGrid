@@ -40,11 +40,13 @@ import {
 } from "../lib/auth";
 import {
   AREA_AMBULANCES,
+  EXTRA_RESOURCE_LABELS,
   FACILITY_META,
   RESOURCE_LABELS,
   formatClockIST,
   formatEvidenceAge,
 } from "../lib/routes";
+import { useFieldNotesRelay } from "../lib/fieldNotes";
 import { MedicalNetworkIcon } from "../components/MedicalNetworkIcon";
 import { CommandMap } from "../components/CommandMap";
 import { StudioInvitesModal } from "../components/StudioInvitesModal";
@@ -104,6 +106,14 @@ function describeAssignmentAndStatus(data: CommandStateData): {
       tone: "amber",
     };
   }
+  if (step === "reported" && data.operation?.driverPing?.note === "CREW_STATUS:REJECTED") {
+    return {
+      assigned: false,
+      badgeText: `Rejected · ${data.unit}`,
+      detailText: `${data.unit} rejected the previous assignment. Assign an available ambulance.`,
+      tone: "red",
+    };
+  }
   if (step === "reported") {
     return {
       assigned: false,
@@ -113,6 +123,14 @@ function describeAssignmentAndStatus(data: CommandStateData): {
     };
   }
   if (step === "assigned") {
+    if (data.operation?.driverPing?.note === "CREW_STATUS:REJECTED") {
+      return {
+        assigned: true,
+        badgeText: `Rejected · ${data.unit}`,
+        detailText: `${data.unit} rejected the assignment on Field.`,
+        tone: "red",
+      };
+    }
     return {
       assigned: true,
       badgeText: `Assigned · ${data.unit}`,
@@ -214,7 +232,7 @@ function describeAssignmentAndStatus(data: CommandStateData): {
       tone: "red",
     };
   }
-  if (data.operation?.driverPing) {
+  if (data.operation?.driverPing && !data.operation.driverPing.note.startsWith("CREW_STATUS:")) {
     return {
       assigned: true,
       badgeText: `Driver ping · ${data.unit}`,
@@ -277,9 +295,10 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
   } | null>(null);
   const [callDetails, setCallDetails] = useState(EXAMPLE_INCIDENT_DETAILS);
   const [busy, setBusy] = useState(false);
-  const [autoDriver, setAutoDriver] = useState(true);
+  const [autoDriver, setAutoDriver] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "red" | "blue"; text: string } | null>(null);
   const [everConnected, setEverConnected] = useState(false);
+  const fieldRelay = useFieldNotesRelay(snapshot?.data?.ref);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -305,6 +324,47 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
       onNavigate("/");
     }
   }, [onNavigate, snapshot]);
+
+  // Automatically fulfill independent /crew and /receive tab session requests on this browser
+  useEffect(() => {
+    if (
+      typeof BroadcastChannel === "undefined" ||
+      !secret ||
+      !snapshot ||
+      snapshot.role !== "Presenter"
+    ) {
+      return;
+    }
+    const channel = new BroadcastChannel("caregrid.session.handshake");
+    const handled = new Set<string>();
+
+    channel.onmessage = async (event) => {
+      const msg = event.data;
+      if (!msg || msg.type !== "REQUEST_JOIN" || !msg.requesterId) return;
+      if (!["Crew", "Hospital", "Family"].includes(msg.role)) return;
+      if (handled.has(msg.requesterId)) return;
+      handled.add(msg.requesterId);
+
+      const facility: FacilityId = ["A", "B", "C"].includes(msg.facility) ? msg.facility : "B";
+      try {
+        const inviteSecret = generateSecret();
+        const digest = await sha256Hex(inviteSecret);
+        await inviteGrant({ secret, digest, role: msg.role, facility });
+        channel.postMessage({
+          type: "GRANT_JOIN",
+          requesterId: msg.requesterId,
+          role: msg.role,
+          facility,
+          secret: inviteSecret,
+        });
+      } catch {
+        handled.delete(msg.requesterId);
+      }
+    };
+
+    channel.postMessage({ type: "RUN_AVAILABLE" });
+    return () => channel.close();
+  }, [inviteGrant, secret, snapshot?.role]);
 
   const syncedReqId = snapshot?.data?.request?.id;
   const syncedProvisionalId = snapshot?.data?.operation?.provisional;
@@ -570,6 +630,15 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
   const op = data.operation;
   const req = data.request;
   const isPresenter = snapshot.role === "Presenter";
+  const hasCrewInvite = snapshot.links.some((l) => l.role === "Crew");
+  const hasHospitalInvite = snapshot.links.some((l) => l.role === "Hospital");
+  const crewRejected = op?.driverPing?.note === "CREW_STATUS:REJECTED";
+  const primaryUnitAvailable =
+    autoDriver || op?.driverPing?.note === "CREW_STATUS:AVAILABLE";
+  const isPhonePing = Boolean(op?.driverPing && !op.driverPing.note.startsWith("CREW_STATUS:"));
+  const visibleAmbulances = primaryUnitAvailable
+    ? AREA_AMBULANCES
+    : AREA_AMBULANCES.filter((a) => a.unit !== data.unit);
   const step = op?.step;
   const hasActiveRequest = !op || (step !== "waiting" && step !== "closed");
   const isUnassigned = step === "reported";
@@ -588,10 +657,11 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
     beforeArrival && !data.transfer && (!op || step === "pickup" || step === "assessed");
   const canDepart =
     ["Assigned", "Destination selected"].includes(data.stage) &&
+    !!req &&
     !data.transfer &&
-    (!op || step === "assessed");
+    (!op || step === "pickup" || step === "assessed");
   const canDepartAlert =
-    !!op && step === "assessed" && !req && data.stage === "Assigned";
+    !!op && (step === "pickup" || step === "assessed") && !req && data.stage === "Assigned";
   const canArrive = data.stage === "En route" && !!req && !data.transfer;
 
   const isCurrentHospitalNonViable = Boolean(
@@ -621,6 +691,7 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
         requestSelected={requestSelected}
         selectedAmbulanceUnit={selectedAmbulanceUnit}
         focusedHospital={focusedHospital}
+        primaryUnitAvailable={primaryUnitAvailable}
         onSelectRequest={() => {
           setSidebarTab("active");
           setRequestSelected(true);
@@ -915,7 +986,7 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               </div>
 
               {/* Dispatcher event prompt matching exact Field state (single crisp banner without duplication) */}
-              {!isCurrentHospitalNonViable && !op?.driverPing && (
+              {!isCurrentHospitalNonViable && !isPhonePing && (
               <div className={`apple-notice-card apple-notice-card--${assignSummary.tone}`}>
                 {step === "pickup" ? (
                   <CheckCircle2 size={20} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
@@ -967,8 +1038,16 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               {isUnassigned && (
                 <div className="apple-section-group">
                   <div className="apple-section-title">Available ambulances</div>
+                  {!primaryUnitAvailable && (
+                    <div className="apple-notice-card apple-notice-card--amber">
+                      <Clock size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span style={{ fontSize: 13 }}>
+                        <strong>{data.unit} is Off duty on Field.</strong> Tap <strong>Go available</strong> on the Field app to make {data.unit} available here.
+                      </span>
+                    </div>
+                  )}
                   <div className="apple-grouped-list">
-                    {AREA_AMBULANCES.map((amb) => {
+                    {visibleAmbulances.map((amb) => {
                       const isSelected = selectedAmbulanceUnit === amb.unit;
                       return (
                         <div
@@ -1012,7 +1091,10 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                   </div>
                   {selectedAmbulanceUnit && selectedAmbulanceUnit !== "AMB-04" && (
                     <div className="cg-subtle" style={{ paddingInline: 16, fontSize: 13 }}>
-                      {selectedAmbulanceUnit} is in an adjacent sector. Assign <strong>AMB-04</strong> to dispatch this request.
+                      {selectedAmbulanceUnit} is in an adjacent sector.
+                      {primaryUnitAvailable
+                        ? <> Assign <strong>AMB-04</strong> to dispatch this request.</>
+                        : <> Waiting for <strong>AMB-04</strong> to go available on Field.</>}
                     </div>
                   )}
                 </div>
@@ -1022,6 +1104,14 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               {op && ["assigned", "accepted", "toPickup", "pickup"].includes(op.step) && (
                 <div className="apple-section-group">
                   <div className="apple-section-title">Dispatch workflow (Driver updates)</div>
+                  {crewRejected && (
+                    <div className="apple-notice-card apple-notice-card--red">
+                      <XCircle size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span style={{ fontSize: 13 }}>
+                        <strong>{data.unit} rejected the assignment on Field.</strong> Reset or reassign when ready.
+                      </span>
+                    </div>
+                  )}
                   <div className="apple-grouped-list">
                     {[
                       { key: "assigned", label: `Ambulance assigned (${data.unit})`, done: true },
@@ -1060,13 +1150,57 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                       </div>
                     ))}
                   </div>
+                  {hasCrewInvite ? (
+                    <div className="apple-notice-card apple-notice-card--blue">
+                      <Ambulance size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span style={{ fontSize: 13 }}>
+                        Live Crew connected on Field — waiting for {data.unit} to complete the next step.
+                      </span>
+                    </div>
+                  ) : (
+                    isPresenter && (
+                      <button
+                        type="button"
+                        className="apple-prominent-btn"
+                        disabled={busy || isOffline}
+                        onClick={() => {
+                          if (op.step === "assigned") sendCommand("accept_assignment");
+                          else if (op.step === "accepted") sendCommand("navigate_pickup");
+                          else if (op.step === "toPickup") sendCommand("arrive_pickup");
+                          else if (op.step === "pickup") sendCommand("assess", { needs: ["team", "CT"] });
+                        }}
+                      >
+                        {op.step === "assigned"
+                          ? `Simulate ${data.unit}: Accept assignment`
+                          : op.step === "accepted"
+                            ? `Simulate ${data.unit}: Travel to pickup`
+                            : op.step === "toPickup"
+                              ? `Simulate ${data.unit}: Arrived at pickup`
+                              : `Simulate ${data.unit}: Submit Trauma + CT assessment`}
+                      </button>
+                    )
+                  )}
                 </div>
               )}
 
               {/* Step 3+: Assessment Received -> Driver Selects Optimum Hospital -> Command Verifies & Redirects */}
               {isHospitalPhase && (
                 <>
-                  {op?.driverPing && (
+                  {data.stage === "Arrived" && req && (
+                    <div className="apple-notice-card apple-notice-card--green" role="status">
+                      <CheckCircle2 size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <div style={{ fontSize: 13 }}>
+                        <strong style={{ display: "block", fontSize: 15 }}>
+                          {data.unit} has reached {FACILITY_META[req.id].name}
+                        </strong>
+                        <span className="tabular">
+                          Arrived at receiving point ({formatClockIST(data.now)} IST). Handover unlocked on /receive.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {isPhonePing && op?.driverPing && (
                     <div className="apple-notice-card apple-notice-card--amber" style={{ flexDirection: "column", gap: 8 }}>
                       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                         <AlertTriangle size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -1159,7 +1293,30 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                           </button>
                         );
                       })}
+                      {(op?.extraNeeds ?? fieldRelay?.extraNeeds ?? []).map((extraKey) => (
+                        <div key={extraKey} className="apple-list-row" style={{ cursor: "default" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+                            <span className="apple-check-circle is-checked" aria-hidden="true">
+                              <Check size={13} strokeWidth={2.5} />
+                            </span>
+                            <span style={{ fontSize: 16, fontWeight: 400, color: "#000000" }}>
+                              {EXTRA_RESOURCE_LABELS[extraKey] ?? extraKey}
+                            </span>
+                          </span>
+                          <span className="cg-subtle" style={{ fontSize: 12 }}>Crew note</span>
+                        </div>
+                      ))}
                     </div>
+                    {(op?.assessmentNote || fieldRelay?.assessmentNote) && (
+                      <div className="apple-grouped-card" style={{ padding: "12px 14px" }}>
+                        <div className="cg-subtle" style={{ fontSize: 12, fontWeight: 600 }}>
+                          Crew brief (What happened)
+                        </div>
+                        <div style={{ fontSize: 14, color: "#1D1D1F", marginTop: 2 }}>
+                          {op?.assessmentNote || fieldRelay?.assessmentNote}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {req && !["Arrived", "Receiving issue", "Transfer draft", "Handed over"].includes(data.stage) && (
@@ -1306,10 +1463,16 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                 <div className="apple-grouped-list">
                   <div className="apple-list-row" style={{ cursor: "default" }}>
                     <span style={{ fontSize: 15 }}>Driver handover</span>
-                    <span className={`cg-pill ${op?.handoverRecorded || data.stage === "Handed over" ? "cg-pill--green" : "cg-pill--blue"}`}>
-                      {op?.handoverRecorded ? op.handoverRecorded.recipient : data.stage === "Handed over" ? "Recorded" : "In progress"}
+                    <span className={`cg-pill ${op?.handoverRecorded || fieldRelay?.handover || data.stage === "Handed over" ? "cg-pill--green" : "cg-pill--blue"}`}>
+                      {op?.handoverRecorded?.recipient || fieldRelay?.handover?.recipient || (data.stage === "Handed over" ? "Recorded" : "In progress")}
                     </span>
                   </div>
+                  {(op?.handoverRecorded?.note || fieldRelay?.handover?.note) && (
+                    <div className="apple-list-row" style={{ cursor: "default", alignItems: "flex-start", flexDirection: "column", gap: 4 }}>
+                      <span className="cg-subtle" style={{ fontSize: 12, fontWeight: 600 }}>Crew handover note</span>
+                      <span style={{ fontSize: 14 }}>{op?.handoverRecorded?.note || fieldRelay?.handover?.note}</span>
+                    </div>
+                  )}
                   <div className="apple-list-row" style={{ cursor: "default" }}>
                     <span style={{ fontSize: 15 }}>Hospital intake</span>
                     <span className={`cg-pill ${data.stage === "Handed over" ? "cg-pill--green" : data.stage === "Receiving issue" ? "cg-pill--red" : "cg-pill--amber"}`}>
@@ -1326,21 +1489,21 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               </div>
             )}
 
-            {/* Pinned bottom action inside detail view (Operator-owned controls in operational mode) */}
+            {/* Pinned bottom action inside detail view (connected across Command, Crew & Hospital) */}
             {isHospitalPhase && (
-              <div style={{ paddingTop: 4 }}>
-                {!op && canDepart && (
+              <div style={{ paddingTop: 4, display: "flex", flexDirection: "column", gap: 8 }}>
+                {canDepart && (
                   <button
                     type="button"
                     className="apple-prominent-btn"
                     disabled={busy || isOffline}
                     onClick={() => sendCommand("depart")}
                   >
-                    <span>Depart (en route)</span>
+                    <span>Depart (en route to Hospital {req?.id})</span>
                     <ArrowRight size={17} strokeWidth={1.75} />
                   </button>
                 )}
-                {!op && canArrive && (
+                {canArrive && (
                   <button
                     type="button"
                     className="apple-prominent-btn"
@@ -1349,6 +1512,39 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                   >
                     <span>Confirm arrival at Hospital {req?.id}</span>
                     <CheckCircle2 size={17} strokeWidth={1.75} />
+                  </button>
+                )}
+                {data.stage === "Arrived" && op && !op.handoverRecorded && !hasCrewInvite && isPresenter && (
+                  <button
+                    type="button"
+                    className="apple-bordered-btn"
+                    disabled={busy || isOffline}
+                    onClick={() =>
+                      sendCommand("record_handover", {
+                        details: `Emergency Intake Team · Hospital ${req?.id ?? ""}`,
+                      })
+                    }
+                  >
+                    Record crew handover
+                  </button>
+                )}
+                {data.stage === "Arrived" && hasHospitalInvite && (
+                  <div className="apple-notice-card apple-notice-card--blue">
+                    <Clock size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                    <span style={{ fontSize: 13 }}>
+                      Waiting for Hospital {req?.id} to click <strong>Confirm handover</strong> or{" "}
+                      <strong>Receiving issue</strong> on <code>/receive</code>.
+                    </span>
+                  </div>
+                )}
+                {data.stage === "Arrived" && !hasHospitalInvite && isPresenter && (
+                  <button
+                    type="button"
+                    className="apple-prominent-btn"
+                    disabled={busy || isOffline}
+                    onClick={() => sendCommand("handover")}
+                  >
+                    Confirm handover (Hospital {req?.id})
                   </button>
                 )}
                 {data.stage === "Receiving issue" && (

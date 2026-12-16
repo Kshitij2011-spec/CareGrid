@@ -7,6 +7,7 @@ export const operationalCommands = [
   "create_incident",
   "assign_unit",
   "accept_assignment",
+  "reject_assignment",
   "navigate_pickup",
   "arrive_pickup",
   "assess",
@@ -72,17 +73,27 @@ export function operate(state, action, actor) {
     }
     case "assign_unit":
       requireTransition(phase === "reported" && action.unit === state.unit);
+      delete op.driverPing;
       return advance("assigned", state.unit + " assigned");
     case "accept_assignment":
       requireTransition(phase === "assigned");
+      delete op.driverPing;
       return advance("accepted", "Crew accepted assignment");
+    case "reject_assignment":
+      requireTransition(phase === "assigned");
+      op.driverPing = {
+        at: state.now,
+        hospitalId: null,
+        note: "CREW_STATUS:REJECTED",
+      };
+      return advance("reported", state.unit + " rejected assignment");
     case "navigate_pickup":
       requireTransition(phase === "accepted");
       return advance("toPickup", "Travel to pickup started");
     case "arrive_pickup":
       requireTransition(phase === "toPickup");
       return advance("pickup", "Arrived at pickup");
-    case "assess":
+    case "assess": {
       requireTransition(
         phase === "pickup" &&
           state.stage === "Assigned" &&
@@ -92,12 +103,31 @@ export function operate(state, action, actor) {
       );
       state.needs = [...action.needs];
       state.revision++;
+      const assessmentNote = action.details?.trim();
+      if (assessmentNote && assessmentNote.length <= 500) {
+        op.assessmentNote = assessmentNote;
+      } else {
+        delete op.assessmentNote;
+      }
+      const extraRaw =
+        typeof action.value === "string"
+          ? action.value
+              .split(",")
+              .map((x) => x.trim())
+              .filter((x) => ["ICU", "ventilator", "blood"].includes(x))
+          : [];
+      if (extraRaw.length > 0) {
+        op.extraNeeds = Array.from(new Set(extraRaw));
+      } else {
+        delete op.extraNeeds;
+      }
       return advance(
         "assessed",
         state.needs.length
           ? "Crew requirements recorded"
           : "Requirements pending",
       );
+    }
     case "provisional":
       requireTransition(
         !["waiting", "closed"].includes(phase) &&
@@ -129,7 +159,13 @@ export function operate(state, action, actor) {
       const recipient =
         action.details?.trim() ||
         `Emergency Intake Team · Hospital ${state.request?.id ?? ""}`;
-      op.handoverRecorded = { at: state.now, recipient };
+      const handoverNote =
+        typeof action.value === "string" ? action.value.trim().slice(0, 500) : "";
+      op.handoverRecorded = {
+        at: state.now,
+        recipient,
+        ...(handoverNote ? { note: handoverNote } : {}),
+      };
       return advance(phase, `Handover recorded · ${recipient}`);
     }
     case "close_incident": {
@@ -184,6 +220,8 @@ export function operate(state, action, actor) {
       delete op.hospitalStart;
       delete op.driverPing;
       delete op.operatorNotice;
+      delete op.assessmentNote;
+      delete op.extraNeeds;
       delete op.handoverRecorded;
       op.pickup = action.pickup || pickupLocation;
       op.details = details;

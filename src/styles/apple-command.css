@@ -1790,3 +1790,76 @@ select {
     padding-inline: var(--sp-4);
   }
 }
+
+/* ================= CONNECT (/status) ================= */
+.cmd-toolbar {
+  min-height: 54px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 6px var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.cmd-toolbar-left,
+.cmd-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.cmd-title-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+}
+
+.cmd-workspace-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cmd-sim-notice {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.operator-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.status-workspace {
+  flex: 1;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  justify-content: center;
+}
+
+.status-hero-card {
+  padding: var(--sp-6);
+  gap: var(--sp-4);
+}

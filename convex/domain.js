@@ -337,6 +337,10 @@ export function project(s, role, id) {
             stage: s.stage,
             unit: s.unit,
             ref: s.ref,
+            ...(s.operation?.details ? { incidentDetails: s.operation.details } : {}),
+            ...(s.operation?.assessmentNote ? { assessmentNote: s.operation.assessmentNote } : {}),
+            ...(s.operation?.extraNeeds?.length ? { extraNeeds: s.operation.extraNeeds } : {}),
+            ...(s.operation?.handoverRecorded ? { handoverRecorded: s.operation.handoverRecorded } : {}),
           }
         : {}),
     };

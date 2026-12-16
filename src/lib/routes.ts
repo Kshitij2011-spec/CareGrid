@@ -163,6 +163,19 @@ export const RESOURCE_LABELS: Record<ResourceKey, string> = {
   CT: "CT imaging",
 };
 
+export const EXTRA_RESOURCE_LABELS: Record<string, string> = {
+  ICU: "ICU bed",
+  ventilator: "Ventilator",
+  blood: "Blood availability",
+};
+
+export function formatAllNeeds(needs: ResourceKey[], extraNeeds?: string[]): string[] {
+  return [
+    ...needs.map((k) => RESOURCE_LABELS[k]),
+    ...(extraNeeds ?? []).map((k) => EXTRA_RESOURCE_LABELS[k] ?? k),
+  ];
+}
+
 export function formatClockIST(minutesFrom1400: number | null | undefined): string {
   if (minutesFrom1400 == null || !Number.isFinite(minutesFrom1400)) return "Unknown";
   const hours = 14 + Math.floor(minutesFrom1400 / 60);

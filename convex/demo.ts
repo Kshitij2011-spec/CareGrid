@@ -232,6 +232,7 @@ export const command = mutation({
       Crew: [
         ...common,
         "accept_assignment",
+        "reject_assignment",
         "navigate_pickup",
         "arrive_pickup",
         "assess",

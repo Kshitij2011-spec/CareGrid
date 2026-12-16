@@ -4,13 +4,15 @@ import { convexHttp } from "./lib/convexClient";
 import { api } from "../convex/_generated/api";
 import { WelcomePage } from "./pages/WelcomePage";
 import { CommandPage } from "./pages/CommandPage";
-import { PlaceholderRolePage } from "./pages/PlaceholderRolePage";
+import { ReceivePage } from "./pages/ReceivePage";
+import { StatusPage } from "./pages/StatusPage";
 import type { CareGridSnapshot } from "./types/caregrid";
 
 function normalizePath(pathname: string): string {
   if (pathname.startsWith("/run")) return "/run";
   if (pathname.startsWith("/receive")) return "/receive";
   if (pathname.startsWith("/status")) return "/status";
+  if (pathname.startsWith("/crew")) return "/crew";
   return "/";
 }
 
@@ -18,12 +20,22 @@ export function App() {
   const [path, setPath] = useState<string>(() => normalizePath(window.location.pathname));
 
   function navigate(nextPath: string) {
+    if (nextPath === "/crew") {
+      window.location.assign(`/design-system/field-home.html${window.location.hash}`);
+      return;
+    }
     const normalized = normalizePath(nextPath);
     if (window.location.pathname !== normalized) {
       window.history.pushState(null, "", normalized);
     }
     setPath(normalized);
   }
+
+  useEffect(() => {
+    if (path === "/crew") {
+      window.location.assign(`/design-system/field-home.html${window.location.hash}`);
+    }
+  }, [path]);
 
   useEffect(() => {
     const onPopState = () => setPath(normalizePath(window.location.pathname));
@@ -52,22 +64,10 @@ export function App() {
     return <CommandPage onNavigate={navigate} />;
   }
   if (path === "/receive") {
-    return (
-      <PlaceholderRolePage
-        expectedRole="Hospital"
-        title="CareGrid · Receive (Hospital Dashboard)"
-        onNavigate={navigate}
-      />
-    );
+    return <ReceivePage onNavigate={navigate} />;
   }
   if (path === "/status") {
-    return (
-      <PlaceholderRolePage
-        expectedRole="Family"
-        title="CareGrid · Connect (Family Status)"
-        onNavigate={navigate}
-      />
-    );
+    return <StatusPage onNavigate={navigate} />;
   }
   return <WelcomePage onNavigate={navigate} />;
 }

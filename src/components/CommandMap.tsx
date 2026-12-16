@@ -29,6 +29,7 @@ interface CommandMapProps {
   requestSelected: boolean;
   selectedAmbulanceUnit: string | null;
   focusedHospital: FacilityId;
+  primaryUnitAvailable?: boolean;
   onSelectRequest: () => void;
   onSelectAmbulance: (unit: string) => void;
   onSelectHospital: (id: FacilityId) => void;
@@ -87,7 +88,7 @@ function getAmbulancePose(data: CommandStateData): {
     if (activeId) {
       return {
         coords: FACILITY_META[activeId].coords,
-        statusLabel: `At ${FACILITY_META[activeId].name}`,
+        statusLabel: `Reached ${FACILITY_META[activeId].name}`,
       };
     }
   }
@@ -162,6 +163,7 @@ export function CommandMap({
   requestSelected,
   selectedAmbulanceUnit,
   focusedHospital,
+  primaryUnitAvailable = true,
   onSelectRequest,
   onSelectAmbulance,
   onSelectHospital,
@@ -170,7 +172,16 @@ export function CommandMap({
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const ambMarkerRef = useRef<Marker | null>(null);
+  const completedLegRef = useRef<string | null>(null);
   const [tilesUnavailable, setTilesUnavailable] = useState(false);
+
+  const visibleAreaAmbulances = useMemo(
+    () =>
+      primaryUnitAvailable
+        ? AREA_AMBULANCES
+        : AREA_AMBULANCES.filter((a) => a.unit !== data.unit),
+    [data.unit, primaryUnitAvailable],
+  );
 
   const step = data.operation?.step;
   const isWaitingOrClosed = step === "waiting" || step === "closed";
@@ -203,14 +214,14 @@ export function CommandMap({
     const bounds = new LngLatBounds();
     bounds.extend(PICKUP_POINT);
     if (isUnassigned && requestSelected) {
-      AREA_AMBULANCES.forEach((a) => bounds.extend(a.coords));
+      visibleAreaAmbulances.forEach((a) => bounds.extend(a.coords));
     } else if (!isWaitingOrClosed) {
       bounds.extend(AMBULANCE_ORIGIN);
       if (isHospitalPhase) {
         (["A", "B", "C"] as FacilityId[]).forEach((id) => bounds.extend(FACILITY_META[id].coords));
       }
     } else {
-      AREA_AMBULANCES.forEach((a) => bounds.extend(a.coords));
+      visibleAreaAmbulances.forEach((a) => bounds.extend(a.coords));
     }
 
     const isDesktopWide = window.innerWidth >= 1024;
@@ -424,9 +435,8 @@ export function CommandMap({
     }
 
     if (isUnassigned && requestSelected) {
-      // 2a. When an unassigned request is clicked, show ALL available ambulances in the area
-      //     using green teardrop location markers (same location pin shape used on maps)
-      AREA_AMBULANCES.forEach((amb) => {
+      // 2a. When an unassigned request is clicked, show ONLY currently available ambulances in the area
+      visibleAreaAmbulances.forEach((amb) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `field-available-amb-marker${
@@ -445,17 +455,29 @@ export function CommandMap({
     } else if (!isWaitingOrClosed && !isUnassigned) {
       // 2b. Once assigned, show the assigned ambulance's blue Field GPS dot + live status
       const isMoving = step === "toPickup" || (data.stage === "En route" && !data.blocked);
+      const activeLegKey =
+        step === "toPickup"
+          ? `pickup:${data.ref}`
+          : data.stage === "En route" && data.request?.id
+            ? `hosp:${data.ref}:${data.request.id}:${Boolean(data.flood)}`
+            : null;
+      const reachedAnimatedEnd = Boolean(activeLegKey && completedLegRef.current === activeLegKey);
+      const displayCoords: [number, number] = reachedAnimatedEnd
+        ? step === "toPickup"
+          ? PICKUP_POINT
+          : FACILITY_META[data.request!.id].coords
+        : ambPose.coords;
+
       const ambEl = document.createElement("div");
-      ambEl.className = `field-unit-marker${isMoving ? " is-moving" : ""}`;
+      ambEl.className = `field-unit-marker${isMoving && !reachedAnimatedEnd ? " is-moving" : ""}`;
       const ambLabel = document.createElement("span");
       ambLabel.textContent = `${data.unit} · ${ambPose.statusLabel}`;
       ambEl.append(ambLabel);
-      const ambOffset: [number, number] =
-        ambPose.coords[0] === PICKUP_POINT[0] && ambPose.coords[1] === PICKUP_POINT[1]
-          ? [28, 22]
-          : [0, 0];
+      const isAtPickup = displayCoords[0] === PICKUP_POINT[0] && displayCoords[1] === PICKUP_POINT[1];
+      const isAtHospital = data.stage === "Arrived" || data.stage === "Handed over";
+      const ambOffset: [number, number] = isAtPickup ? [28, 22] : isAtHospital ? [0, 20] : [0, 0];
       const markerInstance = new Marker({ element: ambEl, offset: ambOffset })
-        .setLngLat(ambPose.coords)
+        .setLngLat(displayCoords)
         .addTo(map);
       ambMarkerRef.current = markerInstance;
       markersRef.current.push(markerInstance);
@@ -533,6 +555,7 @@ export function CommandMap({
     selectedAmbulanceUnit,
     showPickupLeg,
     step,
+    visibleAreaAmbulances,
   ]);
 
   // 60fps continuous ambulance tracking & behind-driver blue route erasure
@@ -542,12 +565,23 @@ export function CommandMap({
 
     const isPickupDrive = step === "toPickup";
     const isHospitalDrive = data.stage === "En route" && !!data.request?.id && !data.blocked;
-    if (!isPickupDrive && !isHospitalDrive) return;
+    if (!isPickupDrive && !isHospitalDrive) {
+      completedLegRef.current = null;
+      return;
+    }
 
+    const legKey = isPickupDrive
+      ? `pickup:${data.ref}`
+      : `hosp:${data.ref}:${data.request!.id}:${Boolean(data.flood)}`;
     const activeRoute = isPickupDrive ? DEMO_PICKUP_ROUTE : hospitalRouteCoords;
+    if (completedLegRef.current === legKey) {
+      ambMarkerRef.current?.setLngLat(activeRoute[activeRoute.length - 1] ?? PICKUP_POINT);
+      return;
+    }
+
     const sourceName = isPickupDrive ? "demo-pickup-route" : "hospital-preview-route";
     const distances = measureRouteDistances(activeRoute);
-    const durationMs = 5000;
+    const durationMs = 6000;
     const start = performance.now();
     let frameId = 0;
 
@@ -569,12 +603,14 @@ export function CommandMap({
 
       if (progress < 1) {
         frameId = window.requestAnimationFrame(tick);
+      } else {
+        completedLegRef.current = legKey;
       }
     };
 
     frameId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameId);
-  }, [data.blocked, data.request?.id, data.stage, hospitalRouteCoords, step]);
+  }, [data.blocked, data.flood, data.ref, data.request?.id, data.stage, hospitalRouteCoords, step]);
 
   const emergencySvg = projectToSvg(PICKUP_POINT);
   const ambSvg = projectToSvg(ambPose.coords);
@@ -609,7 +645,7 @@ export function CommandMap({
           )}
           {isUnassigned &&
             requestSelected &&
-            AREA_AMBULANCES.map((a) => {
+            visibleAreaAmbulances.map((a) => {
               const pt = projectToSvg(a.coords);
               return (
                 <g key={a.unit} transform={`translate(${pt[0]}, ${pt[1]})`}>

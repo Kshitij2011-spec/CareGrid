@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Link2, ShieldOff, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Link2, ShieldOff, X } from "lucide-react";
 import { buildInviteUrl, generateSecret, sha256Hex } from "../lib/auth";
 import type { FacilityId, RoleName, SnapshotGrantLink } from "../types/caregrid";
 
@@ -160,6 +160,16 @@ export function StudioInvitesModal({
                       {item.url}
                     </div>
                   </div>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="apple-small-btn apple-small-btn--primary"
+                    style={{ textDecoration: "none" }}
+                  >
+                    <ExternalLink size={14} strokeWidth={1.75} />
+                    Open
+                  </a>
                   <button
                     type="button"
                     className={copiedUrl === item.url ? "apple-small-btn apple-small-btn--primary" : "apple-small-btn"}

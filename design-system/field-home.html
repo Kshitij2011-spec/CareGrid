@@ -477,20 +477,24 @@
     <form id="crew-entry-form" class="cg-stack">
       <label for="crew-invitation">Crew invitation</label>
       <input id="crew-invitation" class="cg-input light-input" type="password" autocomplete="off" spellcheck="false" required>
-      <p class="cg-meta">Use the invitation link or code from Studio.</p>
+      <p class="cg-meta">To connect to Command (/run), open via <strong>Invites → Invite Crew → Open</strong> (or <strong>Open live Field</strong> on /run), or paste your Crew link below.</p>
       <button type="submit" class="light-button">Join session</button>
     </form>
     <p id="entry-status" role="status"></p>
     <button id="retry-entry" type="button" class="light-button light-button--bordered" hidden>Retry connection</button>
     <section id="active-crew-session" class="handover-card" aria-label="Active Crew session" hidden>
-      <h2 id="active-crew-unit"></h2>
-      <p id="active-crew-incident"></p>
-      <p id="active-crew-stage"></p>
-      <p id="active-crew-pickup" class="cg-meta"></p>
-      <p class="cg-meta">Session overview from dispatch</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h2 id="active-crew-unit" style="margin:0"></h2>
+        <span id="active-crew-clock" class="cg-status">14:00 IST</span>
+      </div>
+      <p id="active-crew-incident" style="font-weight:600;margin:0"></p>
+      <p id="active-crew-stage" style="margin:0"></p>
+      <p id="active-crew-pickup" class="cg-meta" style="margin:0"></p>
+      <div id="live-crew-feedback" class="cg-meta" role="alert" hidden></div>
+      <div id="live-crew-controls" class="cg-stack" style="margin-top:8px"></div>
     </section>
     <button id="leave-crew-session" type="button" class="light-button light-button--bordered" hidden>Sign out</button>
-    <button id="open-local-preview" type="button" class="light-button light-button--bordered">Open standalone preview</button>
+    <button id="open-local-preview" type="button" class="light-button light-button--bordered">Offline UI preview (not connected to Command)</button>
   </section>
 </main>
 <main id="app" data-height="30" hidden>
@@ -505,7 +509,7 @@
         <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="7" fill="#007aff"/><path d="M16 9v14M9 16h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
         <span>Field</span>
         <span class="field-divider" aria-hidden="true"></span>
-        <span style="color:#007aff">AMB-12</span>
+        <span id="live-unit-badge" style="color:#007aff">AMB-04</span>
       </div>
     </div>
     <div class="map-zoom light-glass" role="group" aria-label="Map zoom">
@@ -524,9 +528,9 @@
       <div class="title"><h1 id="heading">Ready to go on duty?</h1><span id="status" role="status" class="cg-status">Off duty</span></div>
       <div class="crew" id="crew">
         <span class="avatar" aria-hidden="true"><svg width="23" height="23"><use href="#person-symbol"/></svg></span>
-        <div><strong>Arjun Patil</strong><p class="cg-meta">Driver · Ambulance AMB-12</p></div>
+        <div><strong>Arjun Patil</strong><p id="crew-unit-label" class="cg-meta">Driver · Ambulance AMB-04</p></div>
       </div>
-      <div id="ambulance" class="detail" hidden><h3>Assigned ambulance</h3><p>AMB-12 · Kurla, Mumbai</p><p class="cg-meta" id="unit-status">Off duty</p></div>
+      <div id="ambulance" class="detail" hidden><h3>Assigned ambulance</h3><p id="ambulance-unit-line">AMB-04 · Kurla, Mumbai</p><p class="cg-meta" id="unit-status">Off duty</p></div>
       <div id="requests" class="detail" hidden><h3>Emergency requests</h3><p id="queue">Go available to start waiting for dispatch.</p></div>
       <p id="last-completion" class="cg-meta" hidden></p>
       <div id="assignment" hidden>
@@ -537,7 +541,7 @@
         <p class="pickup-eta" id="pickup-eta"></p>
         <button type="button" id="request-details" class="light-button light-button--bordered" hidden>View emergency details</button>
         <p class="dispatch-note"><strong>Dispatch report</strong><span id="dispatch-note"></span></p>
-        <p class="cg-meta" id="incident-summary">CG-014 · One person reported</p>
+        <p class="cg-meta" id="incident-summary">CG-01 · One person reported</p>
         <section id="dispatch-detail" hidden aria-label="Dispatch instructions">
           <p id="pickup-estimate" class="cg-meta"></p>
           <p class="dispatch-note"><strong>Pickup instructions</strong>Use the roadside meeting point at the building entrance. Contact dispatch if the location is unclear.</p>
@@ -550,7 +554,7 @@
       </div>
       <form id="assessment" class="assessment" hidden>
         <div class="pickup-card">
-          <div><h3>Patient CG-014-01</h3><p class="cg-meta">Pickup confirmed · Kalina, Mumbai</p><p class="cg-meta">Dispatch reported a road incident involving one person.</p></div>
+          <div><h3 id="assessment-case-title">Patient CG-01</h3><p id="assessment-pickup-line" class="cg-meta">Pickup confirmed · Kurla pickup · Mumbai</p><p id="assessment-report-line" class="cg-meta">Road incident. Caller reports one person needs assessment.</p></div>
         </div>
         <div>
           <label for="assessment-note">What happened? <span class="cg-meta">Brief description</span></label>
@@ -606,7 +610,7 @@
           <p id="handover-readiness" class="cg-meta"></p>
         </div>
         <div class="handover-card">
-          <h3>Patient CG-014-01</h3>
+          <h3 id="handover-case-title">Patient CG-01</h3>
           <p id="handover-needs"></p>
           <p id="handover-observations" class="cg-meta"></p>
         </div>
@@ -666,7 +670,7 @@
 <dialog class="light-sheet" id="driver" aria-labelledby="profile-title">
   <form method="dialog" class="cg-stack">
     <div class="profile-title-row"><h2 id="profile-title">Driver profile</h2><button type="submit" class="light-symbol light-close" aria-label="Close driver profile"><svg width="20" height="20" aria-hidden="true"><use href="#close-symbol"/></svg></button></div>
-    <p>Arjun Patil · Ambulance AMB-12</p>
+    <p id="profile-unit-line">Arjun Patil · Ambulance AMB-04</p>
     <button type="button" class="light-button light-button--bordered" id="reset">Reset preview</button>
     <button type="button" class="light-button light-button--bordered" id="return-to-entry">Return to Crew entry</button>
     <button type="submit" class="light-button">Done</button>
@@ -675,7 +679,7 @@
 <dialog class="light-sheet" id="dispatch-dialog" aria-labelledby="dispatch-title">
   <form method="dialog" class="cg-stack">
     <h2 id="dispatch-title">Contact dispatch</h2>
-    <p>Request a callback for incident CG-014. This preview records the request locally.</p>
+    <p id="dispatch-dialog-desc">Request a callback for the active incident.</p>
     <div class="dispatch-actions">
       <button type="submit" class="light-button light-button--bordered" value="cancel">Cancel</button>
       <button type="submit" class="light-button" value="callback">Request callback</button>
@@ -757,7 +761,7 @@
     const marker = document.createElement('div');
     marker.className = 'unit-marker';
     const label = document.createElement('span');
-    label.textContent = 'AMB-12';
+    label.textContent = 'AMB-04';
     marker.append(label);
     ambulanceMarker = new maplibregl.Marker({ element: marker }).setLngLat(point).addTo(map);
     let loaded = false;
@@ -833,10 +837,10 @@
   let driveFrame;
   const pickup = {
     point: demoRoute.at(-1),
-    name: 'Kalina, Mumbai',
+    name: 'Kurla pickup · Mumbai',
     landmark: 'Roadside meeting point by the building entrance',
     minutes: 7,
-    report: 'Caller reports a road incident with one person needing assessment.'
+    report: 'Road incident. Caller reports one person needs assessment.'
   };
   // Small local distances in longitude/latitude, corrected for longitude scale.
   const longitudeScale = Math.cos(point[1] * Math.PI / 180);
@@ -1521,7 +1525,7 @@
   const handoverTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   function openHandover() {
     showingHandover = true;
-    get('handover-destination').textContent = 'CG-014 · AMB-12 · Kalina pickup to ' + selectedHospital.name;
+    get('handover-destination').textContent = 'CG-01 · AMB-04 · Kurla pickup to ' + selectedHospital.name;
     get('handover-timeline').textContent = 'Departed ' + handoverTime.format(transportDeparture) +
       ' · Arrived ' + handoverTime.format(confirmedHospitalArrival);
     get('handover-readiness').textContent = 'Readiness at arrival · ' + get('transport-readiness').textContent;
@@ -1570,9 +1574,9 @@
       renderAvailability();
     }, 2500);
   };
-  let incidentNum = 14;
+  let incidentNum = 1;
   function currentCaseRef() {
-    return 'CG-0' + incidentNum;
+    return 'CG-' + String(incidentNum).padStart(2, '0');
   }
   get('complete-incident').onclick = () => {
     if (!hospitalAcknowledged || incidentCompleted) return;
@@ -1633,6 +1637,10 @@
     if (map?.getLayer('demo-pickup-route')) map.setLayoutProperty('demo-pickup-route', 'visibility', 'none');
   }
   get('reset').onclick = () => {
+    if (liveMode) {
+      get('driver').close();
+      return;
+    }
     clearActiveIncident();
     lastCompletion = undefined;
     idleLocation = undefined;
@@ -1642,6 +1650,475 @@
     expand(0);
     get('locate').click();
     get('driver').close();
+  };
+
+  /* ================= LIVE CONVEX SYNC BRIDGE FOR #app ================= */
+  let liveMode = false;
+  let liveSend = null;
+  let liveData = null;
+  let liveEditingAssessment = false;
+  let liveAvailable = false;
+  let liveAnimKey = '';
+  let liveAssessmentNote = '';
+  let liveExtraNeeds = [];
+  let liveHandoverNote = '';
+  const fieldNotesChannel = typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('caregrid.field.notes')
+    : null;
+
+  function startLiveLegAnimation(key, routeCoords, sourceId) {
+    if (liveAnimKey === key || !routeCoords || routeCoords.length < 2) return;
+    liveAnimKey = key;
+    cancelAnimationFrame(driveFrame);
+    const dist = measureRoute(routeCoords);
+    animateDrive(routeCoords, dist, 6000, remaining => {
+      if (sourceId === 'demo-pickup-route') {
+        remainingRoute = remaining;
+        map?.getSource('demo-pickup-route')?.setData(remaining);
+      } else {
+        hospitalRemainingRoute = remaining;
+        updateHospitalRoute();
+      }
+    }, () => {});
+  }
+
+  function formatLiveIST(m) {
+    if (m == null || !Number.isFinite(m)) return 'Unknown';
+    const h = 14 + Math.floor(m / 60);
+    const min = ((m % 60) + 60) % 60;
+    return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0') + ' IST';
+  }
+
+  function liveHospitalById(id) {
+    const idx = { A: 0, B: 1, C: 2 }[id];
+    return idx === undefined ? hospitals[1] : hospitals[idx];
+  }
+
+  function renderLiveHospitals(d) {
+    const list = get('hospital-list');
+    list.replaceChildren();
+    hospitalMarkers.splice(0).forEach(m => m.remove());
+    const rows = d.rows || [];
+    rows.forEach((row, index) => {
+      const base = liveHospitalById(row.id);
+      const rep = d.reports?.[row.id] || {};
+      const rowData = {
+        ...base,
+        id: row.id,
+        minutes: row.trip?.minutes ?? base.minutes,
+        eta: row.eta,
+        liveRow: row,
+        reports: { team: rep.team?.value, CT: rep.CT?.value },
+        confirmed: (d.needs || []).filter(k => rep[k]?.value === true && (d.now - rep[k].at) >= 0 && (d.now - rep[k].at) < 15),
+        missing: (d.needs || []).filter(k => rep[k]?.value === false && (d.now - rep[k].at) >= 0 && (d.now - rep[k].at) < 15),
+        verify: (d.needs || []).filter(k => !rep[k] || (d.now - rep[k].at) >= 15 || (d.now - rep[k].at) < 0),
+      };
+      const rank = index + 1;
+      const li = document.createElement('li');
+      li.className = 'hospital-row';
+      li.dataset.recommended = String(row.status === 'supported' && index === 0);
+      li.innerHTML = '<span class="hospital-rank" aria-label="Rank ' + rank + '">' + rank +
+        '</span><div><strong>' + base.name +
+        '</strong><p class="cg-meta">' + row.status.toUpperCase() + ' · ' + (row.reasons || []).join(' · ') +
+        '</p></div><div class="hospital-travel"><strong>' + (row.trip ? row.trip.minutes + ' min' : '--') + '</strong><span class="cg-meta">' +
+        (row.eta != null ? formatLiveIST(row.eta) : 'No route') + '</span></div>';
+      const hit = document.createElement('button');
+      hit.className = 'hospital-row-hit';
+      hit.type = 'button';
+      hit.setAttribute('aria-label', 'View ' + base.name);
+      hit.onclick = () => {
+        selectedHospital = rowData;
+        get('hospital-eta').textContent = row.trip ? row.trip.minutes + ' min' : '--';
+        get('hospital-distance').textContent = base.km.toFixed(1) + ' km';
+        get('detail-evidence').innerHTML = evidenceMarkup(rowData);
+        updateHospitalRoute();
+        syncLiveView(liveData);
+        expand(1);
+      };
+      li.append(hit);
+      list.append(li);
+
+      if (map) {
+        const marker = document.createElement('button');
+        marker.type = 'button';
+        marker.className = 'hospital-marker';
+        const number = document.createElement('span');
+        number.className = 'hospital-marker-number';
+        number.textContent = rank;
+        const name = document.createElement('span');
+        name.className = 'hospital-marker-name';
+        name.textContent = base.name;
+        marker.append(number, name);
+        marker.dataset.hospital = base.name;
+        marker.onclick = hit.onclick;
+        hospitalMarkers.push(new maplibregl.Marker({ element: marker, anchor: 'top', offset: [0, -16] }).setLngLat(base.route.at(-1)).addTo(map));
+      }
+    });
+  }
+
+  function syncLiveView(d) {
+    if (!liveMode || !d) return;
+    liveData = d;
+    const op = d.operation;
+    const step = op?.step;
+    const req = d.request;
+    const unitName = d.unit || 'AMB-04';
+    const caseRef = d.ref || 'CG-01';
+    const pickupText = op?.pickup || 'Kurla pickup · Mumbai';
+    const detailsText = op?.details || 'Road incident. Caller reports one person needs assessment.';
+
+    // Keep unit & case labels synced with Command
+    get('live-unit-badge').textContent = unitName;
+    get('crew-unit-label').textContent = 'Driver · Ambulance ' + unitName;
+    get('ambulance-unit-line').textContent = unitName + ' · Kurla, Mumbai';
+    get('profile-unit-line').textContent = 'Arjun Patil · Ambulance ' + unitName;
+    const markerSpan = ambulanceMarker?.getElement().querySelector('span');
+    if (markerSpan) markerSpan.textContent = unitName;
+
+    get('incident-summary').textContent = caseRef + ' · ' + formatLiveIST(d.now);
+    get('assessment-case-title').textContent = 'Patient ' + caseRef;
+    get('assessment-pickup-line').textContent = 'Pickup confirmed · ' + pickupText;
+    get('assessment-report-line').textContent = detailsText;
+    get('handover-case-title').textContent = 'Patient ' + caseRef;
+    get('dispatch-dialog-desc').textContent = 'Request a phone verification check from 108 Command for ' + caseRef + '.';
+
+    // Allow all 5 crew capability checkboxes (team, CT, ICU, ventilator, blood)
+    for (const cb of get('assessment').querySelectorAll('input[name="needs"]')) {
+      const rowLabel = cb.closest('label');
+      if (rowLabel) rowLabel.hidden = false;
+    }
+
+    // Reset all stage sections before showing the active live stage
+    const hasAssignment = !op || !['waiting', 'reported', 'closed'].includes(step);
+    requestState = null;
+    hospitalChoice = undefined;
+    transportReached = false;
+    confirmedHospitalArrival = undefined;
+    handoverRecorded = undefined;
+    hospitalAcknowledged = undefined;
+    incidentCompleted = undefined;
+    showingHandover = false;
+    disruptionDecision = false;
+    comparingAlternatives = false;
+
+    if (!hasAssignment) {
+      cancelAnimationFrame(driveFrame);
+      liveAnimKey = '';
+      selectedHospital = undefined;
+      pickupMarker?.remove();
+      pickupMarker = undefined;
+      hospitalMarkers.splice(0).forEach(m => m.remove());
+      hospitalRemainingRoute = undefined;
+      updateHospitalRoute();
+      ambulanceMarker?.setLngLat(point);
+
+      const serverAvailable = op?.driverPing?.note === 'CREW_STATUS:AVAILABLE';
+      const serverOffline = op?.driverPing?.note === 'CREW_STATUS:OFFLINE';
+      if (serverAvailable) liveAvailable = true;
+      else if (serverOffline) liveAvailable = false;
+
+      available = liveAvailable;
+      renderAvailability();
+      get('heading').textContent = step === 'closed'
+        ? caseRef + ' closed'
+        : available
+          ? 'Waiting for assignment'
+          : 'Ready to go on duty?';
+      get('status').textContent = step === 'closed' ? 'Completed' : available ? 'Available · Live' : 'Off duty';
+      get('status').classList.toggle('cg-status--ready', available && step !== 'closed');
+      get('availability').hidden = step === 'closed';
+      get('availability').textContent = available ? 'Go off duty' : 'Go available';
+      get('availability').classList.toggle('light-button--bordered', available);
+      get('availability').onclick = () => {
+        liveAvailable = !liveAvailable;
+        // Note: convex/domain.js masks "reported" as "waiting" for Crew, so always send ping_dispatch when not closed
+        if (step !== 'closed') {
+          liveSend?.('ping_dispatch', { details: liveAvailable ? 'CREW_STATUS:AVAILABLE' : 'CREW_STATUS:OFFLINE' });
+        }
+        syncLiveView(liveData);
+      };
+      get('queue').textContent = step === 'closed'
+        ? 'Incident ' + caseRef + ' closed. Waiting for Command next emergency.'
+        : available
+          ? 'Visible to 108 Command. Waiting for assignment.'
+          : 'Tap Go available to appear on the 108 Command map.';
+      get('crew').hidden = false;
+      return;
+    }
+
+    // Ensure pickup marker & route visible during pickup/assessment
+    if (map && !pickupMarker && ['assigned', 'accepted', 'toPickup', 'pickup'].includes(step)) {
+      const m = document.createElement('div');
+      m.className = 'pickup-marker';
+      const lbl = document.createElement('span');
+      lbl.textContent = pickupText;
+      m.append(app.querySelector('.pickup-card svg').cloneNode(true), lbl);
+      pickupMarker = new maplibregl.Marker({ element: m, anchor: 'bottom' }).setLngLat(pickup.point).addTo(map);
+      if (map.getLayer('demo-pickup-route')) map.setLayoutProperty('demo-pickup-route', 'visibility', 'visible');
+    }
+
+    if (step === 'assigned') {
+      if (op?.driverPing?.note === 'CREW_STATUS:REJECTED') {
+        requestState = 'rejected';
+        renderAvailability();
+        get('heading').textContent = 'Assignment rejected';
+        get('status').textContent = 'Rejected';
+        get('queue').textContent = '108 Command has been notified of the rejection.';
+        return;
+      }
+      requestState = 'incoming';
+      get('pickup-name').textContent = pickupText;
+      get('pickup-detail').textContent = caseRef + ' · Assigned to ' + unitName;
+      get('pickup-eta').textContent = '7 minutes to pick up';
+      get('dispatch-note').textContent = detailsText;
+      renderAvailability();
+      get('reject').hidden = false;
+      get('reject').onclick = async () => {
+        const ok = await liveSend?.('reject_assignment');
+        if (!ok) {
+          await liveSend?.('ping_dispatch', { details: 'CREW_STATUS:REJECTED' });
+        }
+      };
+      get('accept').textContent = 'Accept';
+      get('accept').onclick = () => liveSend?.('accept_assignment');
+      expand(1);
+      return;
+    }
+
+    if (step === 'accepted' || step === 'toPickup') {
+      requestState = step === 'accepted' ? 'accepted' : 'arrival-ready';
+      get('pickup-name').textContent = pickupText;
+      get('pickup-detail').textContent = caseRef + ' · ' + unitName;
+      get('pickup-eta').textContent = step === 'accepted' ? 'Ready to travel' : 'En route to pickup';
+      get('dispatch-note').textContent = detailsText;
+      renderAvailability();
+      get('arrive-pickup').hidden = false;
+      if (step === 'accepted') {
+        get('heading').textContent = 'Pickup assigned';
+        get('status').textContent = 'Accepted';
+        get('arrive-pickup').textContent = 'Start travel to pickup';
+        get('arrive-pickup').onclick = () => liveSend?.('navigate_pickup');
+      } else {
+        get('heading').textContent = 'Traveling to pickup';
+        get('status').textContent = 'En route';
+        get('arrive-pickup').textContent = 'Arrived at pickup';
+        get('arrive-pickup').onclick = () => liveSend?.('arrive_pickup');
+        startLiveLegAnimation(`pickup:${caseRef}`, demoRoute, 'demo-pickup-route');
+      }
+      expand(1);
+      return;
+    }
+
+    if (step === 'pickup' || (liveEditingAssessment && !req)) {
+      requestState = 'arrived';
+      renderAvailability();
+      get('back-to-pickup').hidden = true;
+      get('assessment').onsubmit = e => {
+        e.preventDefault();
+        const checked = [...get('assessment').querySelectorAll('input[name="needs"]:checked')].map(i => i.value);
+        const needs = checked.filter(v => ['team', 'CT'].includes(v));
+        const extraNeeds = checked.filter(v => ['ICU', 'ventilator', 'blood'].includes(v));
+        const note = get('assessment-note').value.trim();
+        liveAssessmentNote = note;
+        liveExtraNeeds = extraNeeds;
+        liveEditingAssessment = false;
+        fieldNotesChannel?.postMessage({
+          type: 'FIELD_ASSESSMENT',
+          ref: caseRef,
+          needs,
+          extraNeeds,
+          assessmentNote: note,
+        });
+        liveSend?.('assess', {
+          needs,
+          ...(note ? { details: note } : {}),
+          ...(extraNeeds.length ? { value: extraNeeds.join(',') } : {}),
+        });
+      };
+      expand(2);
+      return;
+    }
+
+    // Assessed & selecting hospital
+    if (!req && d.stage === 'Assigned') {
+      requestState = 'assessment-ready';
+      const allLabels = [
+        ...(d.needs || []).map(k => capabilityNames[k] || k),
+        ...((op?.extraNeeds || liveExtraNeeds || []).map(k => capabilityNames[k] || k)),
+      ];
+      get('submitted-needs').textContent = allLabels.length
+        ? 'Needs: ' + allLabels.join(' · ')
+        : 'Needs unknown';
+      renderLiveHospitals(d);
+      renderAvailability();
+      get('edit-assessment').onclick = () => {
+        liveEditingAssessment = true;
+        syncLiveView(liveData);
+      };
+      if (selectedHospital) {
+        const chosen = selectedHospital;
+        const needsOverride = !d.needs?.length || chosen.liveRow?.status !== 'supported';
+        const extra = needsOverride ? { id: chosen.id, reason: 'Operator direction' } : { id: chosen.id };
+        get('back-to-hospitals').onclick = () => {
+          selectedHospital = undefined;
+          updateHospitalRoute();
+          syncLiveView(liveData);
+        };
+        get('select-hospital').onclick = () => liveSend?.('select', extra);
+        get('depart-hospital').onclick = () => liveSend?.('depart_alert', extra);
+      }
+      expand(1);
+      return;
+    }
+
+    // Active hospital request (Destination selected / En route)
+    if (req && ['Destination selected', 'En route'].includes(d.stage)) {
+      const dest = liveHospitalById(req.id);
+      selectedHospital = dest;
+      requestState = 'assessment-ready';
+      hospitalChoice = d.stage === 'En route' ? 'departed' : 'selected';
+      const activeRow = (d.rows || []).find(r => r.id === req.id);
+      if (d.flood && req.id === 'B') {
+        activeDetour = hospitalDetours[1]?.coordinates || dest.route;
+      } else {
+        activeDetour = undefined;
+      }
+      updateHospitalRoute();
+      renderAvailability();
+
+      const statusText = req.answer === 'Ready' && req.reply
+        ? 'Confirmed ready (' + formatLiveIST(req.reply.start) + '–' + formatLiveIST(req.reply.end) + ')'
+        : req.answer === 'Review required'
+          ? 'Reconfirmation required'
+          : req.seen !== null
+            ? 'Seen at ' + formatLiveIST(req.seen) + ' · ' + req.answer
+            : 'Pre-alert sent · Awaiting hospital response';
+
+      if (d.stage === 'Destination selected') {
+        get('hospital-eta').textContent = activeRow?.trip ? activeRow.trip.minutes + ' min' : dest.minutes + ' min';
+        get('hospital-distance').textContent = dest.km.toFixed(1) + ' km';
+        get('hospital-alert-status').hidden = false;
+        get('hospital-alert-status').textContent = statusText;
+        get('depart-hospital').textContent = 'Start transport';
+        get('depart-hospital').onclick = () => liveSend?.('depart');
+      } else {
+        const min = activeRow?.trip?.minutes ?? dest.minutes;
+        get('transport-eta').textContent = min + ' min · ETA ' + formatLiveIST(req.eta);
+        get('transport-distance').textContent = dest.km.toFixed(1) + ' km route';
+        get('transport-disruption').hidden = !d.flood;
+        get('disruption-eta').textContent = d.flood ? 'Road flood active · Detour ETA ' + formatLiveIST(req.eta) : '';
+        const tr = get('transport-readiness');
+        tr.textContent = statusText;
+        tr.classList.toggle('cg-status--ready', req.answer === 'Ready');
+        tr.classList.toggle('cg-status--review', req.answer !== 'Ready');
+        get('transport-readiness-note').textContent = op?.operatorNotice?.message || ('Updated ' + formatLiveIST(d.now));
+        get('confirm-hospital-arrival').hidden = false;
+        get('confirm-hospital-arrival').textContent = 'Confirm arrival at ' + dest.name;
+        get('confirm-hospital-arrival').onclick = () => liveSend?.('arrive');
+        const activeRoute = activeDetour || dest.route;
+        startLiveLegAnimation(`hosp:${caseRef}:${req.id}:${Boolean(d.flood)}`, activeRoute, 'hospital-preview-route');
+      }
+      expand(1);
+      return;
+    }
+
+    // Arrived / Handed over / Receiving issue / Transfer draft
+    if (['Arrived', 'Handed over', 'Receiving issue', 'Transfer draft'].includes(d.stage)) {
+      const dest = liveHospitalById(req?.id || d.transfer?.origin || 'B');
+      cancelAnimationFrame(driveFrame);
+      ambulanceMarker?.setLngLat(dest.route.at(-1));
+      selectedHospital = dest;
+      requestState = 'assessment-ready';
+      hospitalChoice = 'departed';
+      transportReached = true;
+      confirmedHospitalArrival = new Date();
+      showingHandover = true;
+      handoverRecorded = op?.handoverRecorded ? new Date() : undefined;
+      hospitalAcknowledged = d.stage === 'Handed over' ? new Date() : undefined;
+      incidentCompleted = step === 'closed' ? new Date() : undefined;
+
+      get('handover-destination').textContent = caseRef + ' · ' + unitName + ' · ' + pickupText + ' to ' + dest.name;
+      get('handover-timeline').textContent = 'Stage: ' + d.stage + ' · Scenario ' + formatLiveIST(d.now);
+      get('handover-readiness').textContent = req ? ('Hospital status: ' + req.answer) : '';
+      const allHandoverNeeds = [
+        ...(d.needs || []).map(k => capabilityNames[k] || k),
+        ...((op?.extraNeeds || liveExtraNeeds || []).map(k => capabilityNames[k] || k)),
+      ];
+      get('handover-needs').textContent = allHandoverNeeds.length
+        ? 'Needs: ' + allHandoverNeeds.join(' · ')
+        : 'Needs pending';
+      get('handover-observations').textContent = op?.assessmentNote || liveAssessmentNote || detailsText;
+
+      renderAvailability();
+      get('back-to-hospital-arrival').hidden = true;
+      get('complete-incident').hidden = true;
+      get('return-available').hidden = true;
+
+      if (op?.handoverRecorded) {
+        const shownNote = op.handoverRecorded.note || liveHandoverNote;
+        get('handover-record').textContent = op.handoverRecorded.recipient + ' · ' + formatLiveIST(op.handoverRecorded.at);
+        const recNoteEl = get('handover-record-note');
+        if (shownNote) {
+          recNoteEl.textContent = shownNote;
+          recNoteEl.hidden = false;
+        } else {
+          recNoteEl.hidden = true;
+        }
+      }
+      if (d.stage === 'Handed over') {
+        get('handover-acknowledgement').textContent = 'Acknowledged by ' + dest.name;
+        get('handover-acknowledgement').classList.add('cg-status--ready');
+        get('handover-acknowledgement-source').hidden = false;
+        get('handover-acknowledgement-source').textContent = dest.name + ' confirmed on /receive · Waiting for Command to close ticket.';
+      } else if (['Receiving issue', 'Transfer draft'].includes(d.stage)) {
+        get('handover-acknowledgement').textContent = 'Receiving issue flagged by ' + dest.name;
+        get('handover-acknowledgement').classList.remove('cg-status--ready');
+        get('handover-acknowledgement-source').hidden = false;
+        get('handover-acknowledgement-source').textContent = '108 Command is coordinating linked transfer.';
+      }
+
+      get('handover-form').onsubmit = e => {
+        e.preventDefault();
+        const recipient = get('handover-recipient').value.trim() || ('Emergency Intake Team · ' + dest.name);
+        const handoverNote = get('handover-note').value.trim();
+        liveHandoverNote = handoverNote;
+        fieldNotesChannel?.postMessage({
+          type: 'FIELD_HANDOVER',
+          ref: caseRef,
+          recipient,
+          note: handoverNote,
+          at: d.now,
+        });
+        liveSend?.('record_handover', {
+          details: recipient,
+          ...(handoverNote ? { value: handoverNote } : {}),
+        });
+      };
+      expand(2);
+    }
+  }
+
+  window.caregridLiveApp = {
+    activate(snapshot, sendCommandFn) {
+      liveMode = true;
+      liveSend = sendCommandFn;
+      get('field-entry').hidden = true;
+      get('app').hidden = false;
+      syncLiveView(snapshot.data);
+      map?.resize();
+    },
+    deactivate() {
+      liveMode = false;
+      liveSend = null;
+      liveData = null;
+      liveEditingAssessment = false;
+      liveAvailable = false;
+      liveAnimKey = '';
+      liveAssessmentNote = '';
+      liveExtraNeeds = [];
+      liveHandoverNote = '';
+      cancelAnimationFrame(driveFrame);
+    },
   };
 </script>
 </html>

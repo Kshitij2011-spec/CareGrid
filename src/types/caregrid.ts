@@ -64,6 +64,8 @@ export interface OperationState {
   details: string;
   provisional?: FacilityId;
   hospitalStart?: number;
+  assessmentNote?: string;
+  extraNeeds?: string[];
   driverPing?: {
     at: number;
     hospitalId: FacilityId | null;
@@ -78,6 +80,7 @@ export interface OperationState {
   handoverRecorded?: {
     at: number;
     recipient: string;
+    note?: string;
   } | null;
 }
 
@@ -123,6 +126,35 @@ export interface SnapshotGrantLink {
   id: string;
   role: RoleName;
   facility: FacilityId | "";
+}
+
+export interface HospitalSnapshotData {
+  id: FacilityId;
+  operational?: boolean;
+  reports: Record<ResourceKey, ResourceReport>;
+  cancelled: number | null;
+  now: number;
+  request?: ActiveRequest;
+  needs?: ResourceKey[];
+  revision?: number;
+  stage?: string;
+  unit?: string;
+  ref?: string;
+  incidentDetails?: string;
+  assessmentNote?: string;
+  extraNeeds?: string[];
+  handoverRecorded?: {
+    at: number;
+    recipient: string;
+    note?: string;
+  };
+}
+
+export interface FamilySnapshotData {
+  stage: string;
+  destination: FacilityId | null;
+  eta: number | null;
+  now: number;
 }
 
 export interface CareGridSnapshot<T = any> {
