@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.convex/
+test-results/
+playwright-report/
+*.log

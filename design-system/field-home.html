@@ -1,0 +1,1309 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CareGrid Field · Home</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400..700&amp;display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="light-components.css?v=2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+<style>
+  :root { --font: "Google Sans", system-ui, sans-serif; }
+  body { background: #e3ebf0; }
+  button, .maplibregl-map { font-family: var(--font); }
+  main { --sheet-height: min(100%, max(30%, calc(14rem + env(safe-area-inset-bottom)))); position: relative; isolation: isolate; max-width: 540px; height: 100dvh; margin: auto; overflow: hidden; background: #e6eee9; }
+  main[data-height="50"] { --sheet-height: min(100%, max(50%, calc(14rem + env(safe-area-inset-bottom)))); }
+  main[data-height="100"] { --sheet-height: 100%; }
+  #map { position: absolute; inset: 0 0 auto; height: max(0px, calc(100% - var(--drag-height, var(--sheet-height)) - 8px)); background: #e6eee9; }
+  header { position: absolute; z-index: 510; inset: max(12px, env(safe-area-inset-top)) 16px auto; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+  header > * { pointer-events: auto; }
+  .profile-unit { display: flex; align-items: center; gap: 8px; }
+  .unit-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; }
+  .brand { border-radius: 24px; padding: 6px 14px; text-align: center; font-weight: 650; }
+  #locate { position: absolute; right: 16px; bottom: calc(var(--drag-height, var(--sheet-height)) + 28px); z-index: 502; }
+  #field-tabs { position: absolute; z-index: 520; left: 21px; bottom: calc(var(--drag-height, var(--sheet-height)) + 26px); }
+  main[data-height="100"]:not(.dragging) #field-tabs { left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
+  .map-zoom { display: flex; align-items: center; justify-content: center; inline-size: 110px; block-size: 48px; gap: 10px; border-radius: 999px; }
+  .map-zoom .light-symbol { inline-size: 44px; block-size: 44px; background: transparent; }
+  .sheet { --sheet-padding: 16px; --sheet-radius: var(--light-sheet-radius); position: absolute; z-index: 515; inset: auto 8px 8px; height: var(--drag-height, var(--sheet-height)); display: flex; flex-direction: column; padding: 0 var(--sheet-padding) calc(12px + env(safe-area-inset-bottom)); border-radius: var(--sheet-radius); box-shadow: 0 18px 46px rgb(0 0 0 / 25%); }
+  @supports (corner-shape: squircle) {
+    .sheet, .pickup-card, .handover-card, .light-sheet { corner-shape: squircle; }
+  }
+  main[data-height="100"] .sheet { inset-inline: 0; inset-block-end: 0; border-radius: var(--light-sheet-large-radius) var(--light-sheet-large-radius) 0 0; padding-top: env(safe-area-inset-top); padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  main:not(.dragging) #map { transition: height var(--light-sheet-duration) var(--light-spring); }
+  main:not(.dragging) .sheet {
+    transition-property: height, border-radius, left, right, bottom;
+    transition-duration: var(--light-sheet-duration);
+    transition-timing-function: var(--light-spring);
+  }
+  main:not(.dragging) #locate, main[data-height]:not([data-height="100"]):not(.dragging) #field-tabs { transition: bottom var(--light-sheet-duration) var(--light-spring); }
+  main.request-arriving :is(.title, #assignment, #request-actions) { animation: request-in var(--light-sheet-duration) var(--light-spring) both; }
+  @keyframes request-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    main:not(.dragging) :is(.sheet, #map, #locate), main[data-height]:not([data-height="100"]):not(.dragging) #field-tabs { transition: none; }
+    main.request-arriving :is(.title, #assignment, #request-actions) { animation: none; }
+  }
+  .grabber { flex: 0 0 44px; align-self: center; width: 76px; display: grid; justify-items: center; align-items: start; padding: 5px 0 0; border: 0; background: transparent; cursor: grab; touch-action: none; }
+  .grabber:active { cursor: grabbing; }
+  .grabber::before { content: ""; width: 60px; height: 4px; border-radius: 2px; background: #85858d; }
+  .body { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+  .body::-webkit-scrollbar { display: none; }
+  .title { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
+  h1 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; letter-spacing: -.015em; }
+  .title h1 { font: 600 1.0625rem/1.375rem var(--font); letter-spacing: normal; }
+  main.assessing .title { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); padding-block-end: 8px; border-bottom: .5px solid var(--light-hairline); }
+  main.assessing .body { scroll-padding-block-start: 3rem; }
+  .title .cg-status { font-size: .8125rem; line-height: 1.25; font-weight: 600; white-space: nowrap; }
+  .crew { display: flex; align-items: center; gap: 10px; }
+  .avatar { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--light-fill); color: var(--ink); }
+  .detail { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+  #assignment { display: grid; gap: 8px; }
+  .pickup-card { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--light-fill); border-radius: var(--light-group-radius); }
+  .pickup-card svg { flex: none; color: var(--action); }
+  .pickup-card h3 { font-size: 1.0625rem; line-height: 1.3; font-weight: 650; }
+  .pickup-card .cg-meta { font-size: .8125rem; line-height: 1.4; margin-top: 2px; }
+  .pickup-eta { width: fit-content; padding: 5px 12px; background: var(--ready-soft); color: var(--ready); border-radius: 999px; font-size: .9375rem; line-height: 1.35; font-weight: 650; }
+  .dispatch-note { font-size: .9375rem; line-height: 1.4; color: var(--muted); }
+  .dispatch-note strong { display: block; font-size: .8125rem; font-weight: 650; color: var(--ink); margin-bottom: 2px; }
+  .sheet > .light-button, .request-actions { flex: none; margin-top: 8px; width: 100%; }
+  .request-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #map-message { position: absolute; z-index: 500; top: 34%; left: 16px; right: 16px; text-align: center; }
+  .unit-marker { display: grid; place-items: center; }
+  .unit-marker::before { content: ""; width: 22px; height: 22px; border: 4px solid white; border-radius: 50%; background: var(--action); box-shadow: 0 2px 8px #10283d55; }
+  .unit-marker span { position: absolute; bottom: 28px; white-space: nowrap; background: var(--surface); color: var(--ink); padding: 4px 9px; border-radius: 8px; font: 600 .75rem var(--font); box-shadow: 0 2px 8px #10283d25; }
+  .pickup-marker { display: grid; justify-items: center; color: var(--unavailable); }
+  .pickup-marker svg { filter: drop-shadow(0 2px 3px #10283d55); }
+  .pickup-marker span { position: absolute; bottom: 38px; white-space: nowrap; color: var(--ink); background: white; padding: 4px 9px; border-radius: 999px; font: 700 .75rem var(--font); box-shadow: 0 2px 8px #10283d25; }
+  @media (max-height: 699px) {
+    .pickup-marker span { bottom: 6px; left: calc(100% + 4px); }
+    .title { margin-bottom: 8px; }
+    .pickup-card { padding-block: 8px; }
+  }
+  dialog.light-sheet { width: min(24rem, calc(100% - 32px)); padding: 16px; border: .5px solid var(--light-hairline); border-radius: var(--light-sheet-radius); color: var(--ink); }
+  #dispatch-dialog { width: min(300px, calc(100% - 32px)); padding: 14px; background: var(--light-glass); backdrop-filter: blur(30px); box-shadow: 0 18px 46px rgb(0 0 0 / 25%); }
+  #dispatch-dialog h2 { font: 600 1.0625rem/1.375rem var(--font); }
+  #dispatch-dialog p { font: 400 1.0625rem/1.375rem var(--font); }
+  #dispatch-dialog .light-button { min-height: 48px; padding: 12px 16px; }
+  #field-entry { padding: max(24px, env(safe-area-inset-top)) 16px 24px; overflow: auto; }
+  #field-entry .cg-stack { gap: 8px; }
+  .profile-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  main[data-height="100"].assessing .sheet { padding-top: max(20px, env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .assessment { display: grid; gap: 16px; }
+  .assessment fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+  .assessment legend, .assessment label[for="assessment-note"] { display: block; margin-bottom: 6px; font-weight: 650; }
+  .assessment textarea { display: block; min-height: 80px; resize: vertical; }
+  .capabilities { display: grid; gap: 6px; }
+  .capability { display: flex; min-height: 52px; gap: 12px; align-items: center; background: var(--light-fill); border-radius: 16px; padding: 8px 16px; }
+  .capability input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--light-blue); }
+  .body { overscroll-behavior: contain; }
+  .request-actions { position: relative; padding-top: 8px; border-top: .5px solid var(--light-hairline); background: var(--surface); }
+  .pickup-eta.is-driving { width: 100%; font-size: clamp(1.35rem, 5vw, 1.8rem); font-variant-numeric: tabular-nums; padding: 8px 14px; }
+  .assessment-footer { flex: none; display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; padding-top: 8px; background: var(--surface); }
+  .dispatch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dispatch-actions button { flex: 1 1 auto; font-size: .875rem; }
+  #dispatch-detail { display: grid; gap: 8px; }
+  .hospital-list { display: grid; gap: 0; padding: 0; margin: 0; list-style: none; border-radius: var(--light-group-radius); background: var(--surface); }
+  main.hospital-results:not(.hospital-preview) .sheet { background: var(--light-fill); }
+  .hospital-row { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) max-content; align-items: center; min-height: 52px; gap: 8px; padding: 8px 16px; font: 400 1.0625rem/1.375rem var(--font); }
+  .hospital-row:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+  .hospital-row:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+  .hospital-row + .hospital-row::before { content: ""; position: absolute; inset: 0 16px auto 48px; border-top: .5px solid var(--light-hairline); }
+  .hospital-row-hit { position: absolute; inset: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+  .hospital-row:has(.hospital-row-hit:hover) { box-shadow: inset 0 0 0 1px var(--light-blue); }
+  .hospital-row:has(.hospital-row-hit:active) { background: var(--light-selected-fill); }
+  .hospital-row[data-recommended="true"] { background: var(--action-soft); }
+  .hospital-travel { display: grid; justify-items: end; line-height: 1.15; color: var(--light-blue); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hospital-travel .cg-meta { color: inherit; }
+  .hospital-travel strong { font-size: 1.0625rem; }
+  .hospital-rank { display: grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 50%; background: var(--surface); font-size: .8125rem; font-weight: 700; color: var(--light-blue); }
+  .hospital-evidence { grid-column: 2 / -1; display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: .8125rem; line-height: 1.3; }
+  .evidence-item { display: grid; grid-template-columns: 1em minmax(0, 1fr); align-items: baseline; gap: 5px; }
+  .evidence-available { color: var(--ready); }
+  .evidence-review { color: var(--review); }
+  .evidence-unavailable { color: var(--unavailable); }
+  .hospital-note { margin: 0 0 6px; }
+  main[data-height="30"] :is(.hospital-evidence, .hospital-note) { display: none; }
+  main.hospital-results[data-height="30"] { --sheet-height: min(calc(100% - min(208px, 40%)), max(30%, calc(15.5rem + env(safe-area-inset-bottom)))); }
+  main.hospital-results[data-height="50"] { --sheet-height: min(calc(100% - min(208px, 40%)), max(50%, calc(14rem + env(safe-area-inset-bottom)))); }
+  main.hospital-results[data-height="30"] .title { margin-bottom: 4px; }
+  main.hospital-results[data-height="30"] .hospital-row { padding-block: 3px; }
+  main.hospital-results .body { scroll-padding-block-end: 8px; }
+  main.hospital-results:not(.hospital-preview) .body { max-block-size: var(--hospital-list-peek, none); }
+  main.hospital-results:not(.hospital-preview) #edit-assessment { margin-top: auto; }
+  .hospital-marker { display: grid; justify-items: center; gap: 2px; padding: 0; border: 0; background: transparent; color: var(--light-blue); font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .hospital-marker-number { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid white; border-radius: 50% 50% 50% 12%; background: var(--light-blue); color: white; box-shadow: var(--light-shadow); }
+  .hospital-marker-name { padding: 3px 7px; border-radius: 999px; background: white; font-size: .75rem; box-shadow: var(--light-shadow); }
+  .hospital-marker[aria-pressed="true"] .hospital-marker-name { background: var(--light-blue); color: white; }
+  .hospital-detail { display: grid; gap: 8px; }
+  .transport { display: grid; gap: 8px; }
+  .transport-eta { padding: 12px 16px; border-radius: 20px; background: var(--action-soft); color: var(--light-blue); }
+  .transport-eta strong { display: block; font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .transport-readiness { padding: 8px 16px; border-radius: 16px; background: var(--light-fill); }
+  .handover-card { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--light-group-radius); background: var(--light-fill); }
+  .handover-card h3 { font: 600 .9375rem/1.25rem var(--font); }
+  .handover-card p { overflow-wrap: anywhere; }
+  .handover-fields { display: grid; gap: 4px; }
+  .completion-actions { grid-template-columns: minmax(0, 1fr); }
+  .transport-disruption { padding: 8px 16px; border-radius: 16px; background: var(--review-soft); color: var(--review); }
+  .disruption-actions { flex: none; display: flex; gap: 8px; padding-top: 8px; background: var(--surface); }
+  .disruption-actions button { flex: 1 1 0; font-size: .875rem; }
+  .alternative-option { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 48px; padding: 8px; border-radius: 12px; background: var(--light-fill); }
+  .alternative-option:has(input:checked) { outline: 2px solid var(--light-blue); outline-offset: -2px; }
+  .alternative-option span { display: grid; }
+  #hospital-alternatives { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+  #hospital-alternatives legend { padding: 0; margin-bottom: 8px; font-weight: 650; }
+  .closure-marker { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--review-soft); color: var(--review); border: 2px solid var(--review); font-weight: 700; }
+  main.hospital-preview .sheet { padding-top: 16px; }
+  .hospital-detail-header { display: flex; justify-content: space-between; gap: 10px; }
+  .hospital-detail-actions { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; background: var(--surface); }
+  .hospital-detail-actions button { flex: 1 1 auto; font-size: .875rem; }
+  #assessment-summary { gap: 6px; }
+  .stage-in, dialog[open] { animation: stage-in var(--light-sheet-duration) var(--light-spring) both; }
+  @keyframes stage-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { .stage-in, dialog[open] { animation: none; } }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    #dispatch-dialog { background: var(--surface); backdrop-filter: none; }
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 40%); }
+  [hidden] { display: none !important; }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="person-symbol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="9" r="3" fill="currentColor"/><path d="M5.4 18.5a6.8 6.8 0 0 1 13.2 0A9.9 9.9 0 0 1 12 21a9.9 9.9 0 0 1-6.6-2.5Z" fill="currentColor"/></symbol>
+  <symbol id="map-symbol" viewBox="0 0 24 24"><path d="m3 6 5.5-2L15 6l6-2v14l-6 2-6.5-2L3 20Zm5.5-2v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="requests-symbol" viewBox="0 0 24 24"><path d="M3.5 13 7 5h10l3.5 8v6.5h-17V13Zm0 0h5l1.5 2h4l1.5-2h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="location-symbol" viewBox="0 0 24 24"><path d="M19.4 4.6 4.3 10.8l6.4 2.5 2.5 6.4 6.2-15.1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="plus-symbol" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="minus-symbol" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="close-symbol" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+<main id="field-entry" class="light-sheet">
+  <section class="cg-stack" aria-labelledby="entry-title">
+    <p class="cg-meta">CareGrid Field</p>
+    <h1 id="entry-title" tabindex="-1">Join a Crew session</h1>
+    <form id="crew-entry-form" class="cg-stack">
+      <label for="crew-invitation">Crew invitation</label>
+      <input id="crew-invitation" class="cg-input light-input" type="password" autocomplete="off" spellcheck="false" required>
+      <p class="cg-meta">Use the invitation link or code from Studio.</p>
+      <button type="submit" class="light-button">Join session</button>
+    </form>
+    <p id="entry-status" role="status"></p>
+    <button id="retry-entry" type="button" class="light-button light-button--bordered" hidden>Retry connection</button>
+    <section id="active-crew-session" class="handover-card" aria-label="Active Crew session" hidden>
+      <h2 id="active-crew-unit"></h2>
+      <p id="active-crew-incident"></p>
+      <p id="active-crew-stage"></p>
+      <p id="active-crew-pickup" class="cg-meta"></p>
+      <p class="cg-meta">Session overview from dispatch</p>
+    </section>
+    <button id="leave-crew-session" type="button" class="light-button light-button--bordered" hidden>Sign out</button>
+    <button id="open-local-preview" type="button" class="light-button light-button--bordered">Open standalone preview</button>
+  </section>
+</main>
+<main id="app" data-height="30" hidden>
+  <div id="map" aria-label="Interactive map of Kurla, Mumbai"></div>
+  <p id="map-message" class="brand light-glass" hidden>Map unavailable · Kurla, Mumbai</p>
+  <header>
+    <div class="profile-unit">
+      <button type="button" id="profile" class="light-symbol light-glass" aria-label="Driver profile">
+        <svg width="25" height="25" aria-hidden="true"><use href="#person-symbol"/></svg>
+      </button>
+      <span class="unit-badge light-glass"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h11v13H3zm11 5h4l3 4v4h-7M6 11h5m-2.5-2.5v5"/><circle cx="7" cy="19" r="2" fill="white"/><circle cx="17" cy="19" r="2" fill="white"/></svg>AMB-12</span>
+    </div>
+    <div class="map-zoom light-glass" role="group" aria-label="Map zoom">
+      <button type="button" id="zoom-in" class="light-symbol" aria-label="Zoom in"><svg width="20" height="20" aria-hidden="true"><use href="#plus-symbol"/></svg></button>
+      <button type="button" id="zoom-out" class="light-symbol" aria-label="Zoom out"><svg width="20" height="20" aria-hidden="true"><use href="#minus-symbol"/></svg></button>
+    </div>
+  </header>
+  <button type="button" id="locate" class="light-symbol light-glass" aria-label="Recenter map"><svg width="22" height="22" aria-hidden="true"><use href="#location-symbol"/></svg></button>
+  <nav id="field-tabs" class="light-tab-bar light-glass" aria-label="Field views">
+    <button type="button" id="map-view" class="light-tab" aria-pressed="true"><svg width="20" height="20" aria-hidden="true"><use href="#map-symbol"/></svg>Map</button>
+    <button type="button" id="requests-view" class="light-tab" aria-pressed="false"><svg width="20" height="20" aria-hidden="true"><use href="#requests-symbol"/></svg>Requests</button>
+  </nav>
+  <section id="request-sheet" class="light-sheet sheet" aria-labelledby="heading">
+    <button type="button" class="grabber" id="grabber" aria-label="Resize bottom sheet. Compact."></button>
+    <div class="body" id="sheet-content" tabindex="0" role="region" aria-labelledby="heading">
+      <div class="title"><h1 id="heading">Ready to go on duty?</h1><span id="status" role="status" class="cg-status">Off duty</span></div>
+      <div class="crew" id="crew">
+        <span class="avatar" aria-hidden="true"><svg width="23" height="23"><use href="#person-symbol"/></svg></span>
+        <div><strong>Arjun Patil</strong><p class="cg-meta">Driver · Ambulance AMB-12</p></div>
+      </div>
+      <div id="ambulance" class="detail" hidden><h3>Assigned ambulance</h3><p>AMB-12 · Kurla, Mumbai</p><p class="cg-meta" id="unit-status">Off duty</p></div>
+      <div id="requests" class="detail" hidden><h3>Emergency requests</h3><p id="queue">Go available to start waiting for dispatch.</p></div>
+      <p id="last-completion" class="cg-meta" hidden></p>
+      <div id="assignment" hidden>
+        <div class="pickup-card">
+          <svg width="28" height="34" viewBox="0 0 28 34" aria-hidden="true"><path d="M14 1a12 12 0 0 0-12 12c0 8 12 20 12 20s12-12 12-20A12 12 0 0 0 14 1Z" fill="currentColor" stroke="white" stroke-width="1.5"/><circle cx="14" cy="13" r="4" fill="white"/></svg>
+          <div><h3 id="pickup-name"></h3><p class="cg-meta" id="pickup-detail"></p></div>
+        </div>
+        <p class="pickup-eta" id="pickup-eta"></p>
+        <button type="button" id="request-details" class="light-button light-button--bordered" hidden>View emergency details</button>
+        <p class="dispatch-note"><strong>Dispatch report</strong><span id="dispatch-note"></span></p>
+        <p class="cg-meta" id="incident-summary">CG-014 · One person reported</p>
+        <section id="dispatch-detail" hidden aria-label="Dispatch instructions">
+          <p id="pickup-estimate" class="cg-meta"></p>
+          <p class="dispatch-note"><strong>Pickup instructions</strong>Use the roadside meeting point at the building entrance. Contact dispatch if the location is unclear.</p>
+          <div class="dispatch-actions">
+            <button type="button" id="preview-pickup" class="light-button light-button--bordered">Preview pickup route</button>
+            <button type="button" id="contact-dispatch" class="light-button light-button--bordered">Contact dispatch</button>
+          </div>
+          <p id="dispatch-feedback" class="cg-meta" role="status"></p>
+        </section>
+      </div>
+      <form id="assessment" class="assessment" hidden>
+        <div class="pickup-card">
+          <div><h3>Patient CG-014-01</h3><p class="cg-meta">Pickup confirmed · Kalina, Mumbai</p><p class="cg-meta">Dispatch reported a road incident involving one person.</p></div>
+        </div>
+        <div>
+          <label for="assessment-note">What happened? <span class="cg-meta">Brief description</span></label>
+          <textarea id="assessment-note" name="note" class="cg-input light-input" rows="3" maxlength="500" placeholder="Brief crew observations (optional)"></textarea>
+        </div>
+        <fieldset>
+          <legend>What does the patient need?</legend>
+          <p class="cg-meta">Select the capabilities the crew identified. Leave blank if needs are unknown.</p>
+          <div class="capabilities">
+            <label class="capability"><input type="checkbox" name="needs" value="team">Trauma receiving team</label>
+            <label class="capability"><input type="checkbox" name="needs" value="CT">CT imaging</label>
+            <label class="capability"><input type="checkbox" name="needs" value="ICU">ICU bed</label>
+            <label class="capability"><input type="checkbox" name="needs" value="ventilator">Ventilator</label>
+            <label class="capability"><input type="checkbox" name="needs" value="blood">Blood availability</label>
+          </div>
+        </fieldset>
+      </form>
+      <section id="assessment-summary" class="assessment" hidden aria-label="Assessment summary">
+        <p class="cg-meta hospital-note" id="submitted-needs"></p>
+        <ol id="hospital-list" class="hospital-list"></ol>
+      </section>
+      <section id="hospital-detail" class="hospital-detail stage-in" hidden aria-label="Hospital route and resources">
+        <button type="button" id="back-to-hospitals" class="light-button light-button--bordered">Back to hospitals</button>
+        <div class="hospital-detail-header"><h3>Resources</h3><div class="hospital-travel"><strong id="hospital-eta"></strong><span id="hospital-distance"></span></div></div>
+        <ul id="detail-evidence" class="hospital-evidence"></ul>
+        <p id="hospital-alert-status" class="cg-meta" role="status" hidden></p>
+      </section>
+      <section id="transport" class="transport stage-in" hidden aria-label="Hospital transport">
+        <div class="transport-eta">
+          <strong id="transport-eta"></strong>
+          <p id="transport-distance"></p>
+        </div>
+        <div class="transport-disruption" id="transport-disruption" hidden role="status">
+          <strong>Road closure · Detour active</strong>
+          <p id="disruption-eta"></p>
+        </div>
+        <div class="transport-readiness">
+          <h3>Receiving readiness</h3>
+          <p id="transport-readiness" class="cg-status cg-status--review" role="status">Awaiting hospital response</p>
+          <p id="transport-readiness-note" class="cg-meta">Pre-alert recorded</p>
+        </div>
+      </section>
+      <fieldset id="hospital-alternatives" class="assessment" hidden>
+        <legend>Choose a destination</legend>
+        <p id="alternative-current" class="cg-meta"></p>
+        <div id="alternative-options" class="capabilities"></div>
+      </fieldset>
+      <section id="handover" class="assessment stage-in" aria-label="Hospital handover details" hidden>
+        <div class="handover-card">
+          <h3>Transport</h3>
+          <p id="handover-destination"></p>
+          <p id="handover-timeline" class="cg-meta"></p>
+          <p id="handover-readiness" class="cg-meta"></p>
+        </div>
+        <div class="handover-card">
+          <h3>Patient CG-014-01</h3>
+          <p id="handover-needs"></p>
+          <p id="handover-observations" class="cg-meta"></p>
+        </div>
+        <form id="handover-form" class="handover-fields">
+          <label for="handover-recipient"><strong>Receiving clinician or team</strong></label>
+          <input id="handover-recipient" class="cg-input light-input" name="recipient" maxlength="80" required>
+          <label for="handover-note"><strong>Handover note</strong> <span class="cg-meta">Optional</span></label>
+          <textarea id="handover-note" class="cg-input light-input" name="note" rows="2" maxlength="500"></textarea>
+        </form>
+        <div class="handover-card" id="handover-receipt" hidden>
+          <h3>Handover recorded</h3>
+          <p id="handover-record"></p>
+          <p id="handover-record-note" class="cg-meta" hidden></p>
+          <p id="handover-acknowledgement" class="cg-status" role="status">Awaiting receiving team acknowledgement</p>
+          <p id="handover-acknowledgement-source" class="cg-meta" hidden></p>
+        </div>
+        <div class="handover-card" id="completion-receipt" hidden>
+          <h3>Incident closed</h3>
+          <p id="completion-time"></p>
+          <p class="cg-meta">Return to availability when your unit is ready for another assignment.</p>
+        </div>
+      </section>
+    </div>
+    <button type="button" id="availability" class="light-button">Go available</button>
+    <button type="button" id="arrive-pickup" class="light-button" hidden>Arrived at pickup</button>
+    <div class="assessment-footer" id="assessment-actions" hidden>
+      <button type="button" id="back-to-pickup" class="light-button light-button--bordered">Back to pickup</button>
+      <button type="submit" form="assessment" id="find-hospital" class="light-button">Find hospital</button>
+    </div>
+    <button type="button" id="edit-assessment" class="light-button light-button--bordered" hidden>Edit assessment</button>
+    <div id="hospital-detail-actions" class="hospital-detail-actions" hidden>
+      <button type="button" id="select-hospital" class="light-button light-button--bordered">Select &amp; pre-alert</button>
+      <button type="button" id="depart-hospital" class="light-button">Depart &amp; alert</button>
+    </div>
+    <div id="disruption-actions" class="disruption-actions" hidden>
+      <button type="button" id="review-alternatives" class="light-button light-button--bordered">Alternative hospitals</button>
+      <button type="button" id="continue-detour" class="light-button">Continue to hospital</button>
+    </div>
+    <div id="alternative-actions" class="disruption-actions" hidden>
+      <button type="button" id="back-to-detour" class="light-button light-button--bordered">Back</button>
+      <button type="button" id="confirm-alternative" class="light-button" disabled>Confirm hospital</button>
+    </div>
+    <button id="confirm-hospital-arrival" type="button" class="light-button" hidden>Confirm arrival</button>
+    <button id="resume-handover" type="button" class="light-button" hidden>Review handover</button>
+    <div id="handover-actions" class="assessment-footer" hidden>
+      <button id="back-to-hospital-arrival" type="button" class="light-button light-button--bordered">Back to map</button>
+      <button id="record-handover" type="submit" class="light-button" form="handover-form">Record handover</button>
+      <button id="complete-incident" type="button" class="light-button" hidden>Complete incident</button>
+      <button id="return-available" type="button" class="light-button" hidden>Return to availability</button>
+    </div>
+    <div class="request-actions" id="request-actions" hidden>
+      <button type="button" id="reject" class="light-button light-button--bordered light-button--destructive">Reject</button>
+      <button type="button" id="accept" class="light-button">Accept</button>
+    </div>
+  </section>
+</main>
+<dialog class="light-sheet" id="driver" aria-labelledby="profile-title">
+  <form method="dialog" class="cg-stack">
+    <div class="profile-title-row"><h2 id="profile-title">Driver profile</h2><button type="submit" class="light-symbol light-close" aria-label="Close driver profile"><svg width="20" height="20" aria-hidden="true"><use href="#close-symbol"/></svg></button></div>
+    <p>Arjun Patil · Ambulance AMB-12</p>
+    <button type="button" class="light-button light-button--bordered" id="reset">Reset preview</button>
+    <button type="button" class="light-button light-button--bordered" id="return-to-entry">Return to Crew entry</button>
+    <button type="submit" class="light-button">Done</button>
+  </form>
+</dialog>
+<dialog class="light-sheet" id="dispatch-dialog" aria-labelledby="dispatch-title">
+  <form method="dialog" class="cg-stack">
+    <h2 id="dispatch-title">Contact dispatch</h2>
+    <p>Request a callback for incident CG-014. This preview records the request locally.</p>
+    <div class="dispatch-actions">
+      <button type="submit" class="light-button light-button--bordered" value="cancel">Cancel</button>
+      <button type="submit" class="light-button" value="callback">Request callback</button>
+    </div>
+  </form>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<script src="hospital-routes.js"></script>
+<script src="../node_modules/convex/dist/browser.bundle.js" defer></script>
+<script src="crew-entry.js" type="module"></script>
+<script>
+  const get = id => document.getElementById(id);
+  get('open-local-preview').onclick = () => {
+    get('field-entry').hidden = true;
+    get('app').hidden = false;
+    get('heading').focus();
+  };
+  get('return-to-entry').onclick = () => {
+    get('driver').close();
+    get('app').hidden = true;
+    get('field-entry').hidden = false;
+    get('entry-title').focus();
+  };
+  const demoRoute = [
+    [72.879181,19.072455], [72.878594,19.072663], [72.878615,19.07272], [72.878732,19.073028],
+    [72.878861,19.073368], [72.879015,19.07381], [72.879122,19.074121], [72.879367,19.074725],
+    [72.878741,19.075024], [72.878437,19.075188], [72.878144,19.075369], [72.878057,19.075426],
+    [72.878011,19.075456], [72.877953,19.075493], [72.877359,19.075879], [72.877275,19.075934],
+    [72.8773,19.075959], [72.877447,19.076106], [72.877531,19.076188], [72.877589,19.076265],
+    [72.877918,19.076703], [72.87824,19.077141], [72.878405,19.077363], [72.878723,19.077793],
+    [72.878409,19.077898], [72.878091,19.078012], [72.877883,19.078102], [72.877478,19.078269],
+    [72.877173,19.078399], [72.877084,19.078405], [72.876719,19.078567], [72.876619,19.078615],
+    [72.875806,19.079003], [72.875709,19.079047], [72.875623,19.079136], [72.874889,19.079478],
+    [72.874729,19.079553], [72.874435,19.079717], [72.870489,19.081587], [72.870377,19.081647],
+    [72.870048,19.081816], [72.869129,19.082247]
+  ];
+  const point = demoRoute[0];
+  function defaultCamera() {
+    return { center: [72.8746, 19.0798], zoom: get('app').clientHeight < 700 ? 13.15 : 13.5 };
+  }
+  const routeData = {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'LineString', coordinates: demoRoute }
+  };
+  const emptyRoute = { type: 'FeatureCollection', features: [] };
+  let remainingRoute = routeData;
+  let map;
+  let ambulanceMarker;
+  try {
+    map = new maplibregl.Map({
+      container: 'map',
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      ...defaultCamera(),
+      dragRotate: false,
+      pitchWithRotate: false,
+      attributionControl: { compact: false }
+    });
+    map.touchZoomRotate.disableRotation();
+    const marker = document.createElement('div');
+    marker.className = 'unit-marker';
+    const label = document.createElement('span');
+    label.textContent = 'AMB-12';
+    marker.append(label);
+    ambulanceMarker = new maplibregl.Marker({ element: marker }).setLngLat(point).addTo(map);
+    let loaded = false;
+    map.on('error', () => { if (!loaded) get('map-message').hidden = false; });
+    map.once('load', () => {
+      loaded = true;
+      get('map-message').hidden = true;
+      map.addSource('demo-pickup-route', { type: 'geojson', data: remainingRoute });
+      map.addLayer({
+        id: 'demo-pickup-route', type: 'line', source: 'demo-pickup-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: requestState ? 'visible' : 'none' },
+        paint: { 'line-color': '#1558a5', 'line-width': 5 }
+      });
+      map.addSource('hospital-preview-route', {
+        type: 'geojson', data: emptyRoute,
+        attribution: '<a href="https://routing.openstreetmap.de/about.html">FOSSGIS / OSRM</a>'
+      });
+      map.addLayer({
+        id: 'hospital-preview-route', type: 'line', source: 'hospital-preview-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#005fc7', 'line-width': 6 }
+      });
+      updateHospitalRoute();
+    });
+    const mapContainer = get('map');
+    let previousWidth = mapContainer.clientWidth;
+    new ResizeObserver(() => {
+      if (!mapContainer.clientHeight) return;
+      const widthChanged = previousWidth !== mapContainer.clientWidth;
+      previousWidth = mapContainer.clientWidth;
+      map.resize();
+      if (requestState === 'assessment-ready' &&
+          (widthChanged || matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        map.jumpTo(hospitalCamera());
+      }
+    }).observe(mapContainer);
+  } catch {
+    get('map-message').hidden = false;
+    get('locate').disabled = true;
+    get('zoom-in').disabled = true;
+    get('zoom-out').disabled = true;
+  }
+  const app = get('app');
+  const sheet = app.querySelector('.sheet');
+  const grabber = get('grabber');
+  const stops = [30, 50, 100];
+  const stopNames = ['Compact', 'Half screen', 'Full screen'];
+  let currentStop = 0;
+  let drag;
+  let available = false;
+  let requestState = null;
+  let showingRequestDetails = false;
+  let requestTimer;
+  let pickupMarker;
+  const hospitalMarkers = [];
+  let selectedHospital;
+  let hospitalChoice;
+  let transportReached = false;
+  let transportDeparture;
+  let confirmedHospitalArrival;
+  let handoverRecorded;
+  let hospitalAcknowledged;
+  let acknowledgementTimer;
+  let incidentCompleted;
+  let lastCompletion;
+  let idleLocation;
+  let showingHandover = false;
+  let hospitalRemainingRoute;
+  let activeDetour;
+  let disruptionDecision;
+  let comparingAlternatives = false;
+  let closureMarker;
+  let hospitalTrigger;
+  const capabilityNames = { team: 'Trauma team', CT: 'CT imaging', ICU: 'ICU bed', ventilator: 'Ventilator', blood: 'Blood availability' };
+  // Illustrative facilities and reports for the standalone preview.
+  const hospitals = [
+    { name: 'Hospital A', route: hospitalRouteGeometry[0], km: 1.2, minutes: 6, reports: { team: true, CT: false } },
+    { name: 'Hospital B', route: hospitalRouteGeometry[1], km: 2.4, minutes: 10, reports: { team: true, CT: true, ICU: true } },
+    { name: 'Hospital C', route: hospitalRouteGeometry[2], km: 1.8, minutes: 8, reports: {} }
+  ];
+  let driveFrame;
+  const pickup = {
+    point: demoRoute.at(-1),
+    name: 'Kalina, Mumbai',
+    landmark: 'Roadside meeting point by the building entrance',
+    minutes: 7,
+    report: 'Caller reports a road incident with one person needing assessment.'
+  };
+  // Small local distances in longitude/latitude, corrected for longitude scale.
+  const longitudeScale = Math.cos(point[1] * Math.PI / 180);
+  function measureRoute(route) {
+    const distances = [0];
+    for (let index = 1; index < route.length; index++) {
+      const [fromLng, fromLat] = route[index - 1];
+      const [toLng, toLat] = route[index];
+      distances.push(distances[index - 1] + Math.hypot((toLng - fromLng) * longitudeScale, toLat - fromLat));
+    }
+    return distances;
+  }
+  const routeDistances = measureRoute(demoRoute);
+
+  function animateDrive(route, distances, duration, updateRoute, updateProgress) {
+    const start = performance.now();
+    let segment = 1;
+    let lastRouteUpdate = -Infinity;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function advance(now) {
+      const progress = Math.max(0, Math.min(1, (now - start) / duration));
+      const distance = progress * distances.at(-1);
+      while (segment < distances.length - 1 && distances[segment] < distance) segment++;
+      const localProgress = (distance - distances[segment - 1]) / (distances[segment] - distances[segment - 1]);
+      const [fromLng, fromLat] = route[segment - 1];
+      const [toLng, toLat] = route[segment];
+      const position = [
+        fromLng + (toLng - fromLng) * localProgress,
+        fromLat + (toLat - fromLat) * localProgress
+      ];
+      if (!reducedMotion) ambulanceMarker?.setLngLat(position);
+      if (now - lastRouteUpdate >= (reducedMotion ? 1000 : 120) || progress === 1) {
+        if (reducedMotion) ambulanceMarker?.setLngLat(position);
+        updateRoute(progress < 1 ? {
+          ...routeData, geometry: { type: 'LineString', coordinates: [position, ...route.slice(segment)] }
+        } : emptyRoute);
+        lastRouteUpdate = now;
+      }
+      updateProgress(progress);
+      if (progress < 1) driveFrame = requestAnimationFrame(advance);
+    }
+    driveFrame = requestAnimationFrame(advance);
+  }
+
+  function countdown(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+
+  function driveToPickup() {
+    let previousSeconds;
+    get('pickup-eta').classList.add('is-driving');
+    animateDrive(demoRoute, routeDistances, 12000, remaining => {
+      remainingRoute = remaining;
+      map?.getSource('demo-pickup-route')?.setData(remaining);
+    }, progress => {
+      const seconds = Math.ceil(pickup.minutes * 60 * (1 - progress));
+      if (seconds !== previousSeconds) {
+        previousSeconds = seconds;
+        get('pickup-eta').textContent = seconds ? countdown(seconds) + ' to pickup' : 'At pickup';
+      }
+      if (progress === 1) {
+        requestState = 'arrival-ready';
+        renderAvailability();
+      }
+    });
+  }
+
+  function hospitalCamera() {
+    const bounds = new maplibregl.LngLatBounds();
+    if (comparingAlternatives) {
+      hospitals.forEach(hospital => bounds.extend(hospital.route.at(-1)));
+      bounds.extend(ambulanceMarker.getLngLat());
+    } else if (hospitalChoice === 'departed') {
+      (activeDetour ?? selectedHospital.route).forEach(coordinate => bounds.extend(coordinate));
+    } else {
+      bounds.extend(pickup.point);
+      hospitals.forEach(hospital => bounds.extend(hospital.route.at(-1)));
+    }
+    const attribution = get('map').querySelector('.maplibregl-ctrl-attrib');
+    const label = get('map').querySelector('.hospital-marker-name');
+    const bottom = Math.max(72, (attribution?.offsetHeight ?? 0) + (label?.offsetHeight ?? 20) + 24);
+    return map.cameraForBounds(bounds, {
+      padding: { top: 80, bottom, left: 64, right: 64 }, maxZoom: 13
+    }) ?? { center: [72.8728, 19.0837], zoom: 11 };
+  }
+  sheet.addEventListener('transitionend', event => {
+    if (event.target === sheet && event.propertyName === 'height' && requestState === 'assessment-ready' && map) {
+      map.resize();
+      map.jumpTo(hospitalCamera());
+    }
+  });
+  get('locate').onclick = () => map?.jumpTo(requestState === 'assessment-ready' ? hospitalCamera() :
+    idleLocation ? { ...defaultCamera(), center: idleLocation } : defaultCamera());
+  const resultsBody = get('sheet-content');
+  function sizeHospitalListPeek() {
+    resultsBody.style.removeProperty('--hospital-list-peek');
+    if (requestState !== 'assessment-ready' || selectedHospital) return;
+    const availableHeight = resultsBody.clientHeight;
+    if (resultsBody.scrollHeight <= availableHeight) return;
+
+    const contentTop = resultsBody.getBoundingClientRect().top - resultsBody.scrollTop;
+    const cards = get('hospital-list').children;
+    for (const row of cards) {
+      const card = row.getBoundingClientRect();
+      const visibleFraction = (availableHeight - (card.top - contentTop)) / card.height;
+      if (visibleFraction >= .2 && visibleFraction <= .8) return;
+    }
+    // End on a card midpoint when the list needs scrolling. Keep the viewport fixed while scrolling.
+    for (let index = cards.length - 1; index >= 0; index--) {
+      const card = cards[index].getBoundingClientRect();
+      const midpoint = card.top - contentTop + card.height / 2;
+      if (midpoint > 0 && midpoint <= availableHeight) {
+        resultsBody.style.setProperty('--hospital-list-peek', midpoint + 'px');
+        break;
+      }
+    }
+  }
+  const resultsObserver = new ResizeObserver(sizeHospitalListPeek);
+  resultsObserver.observe(sheet);
+  resultsObserver.observe(get('hospital-list'));
+  get('zoom-in').onclick = () => map?.zoomIn();
+  get('zoom-out').onclick = () => map?.zoomOut();
+  get('map-view').onclick = () => expand(0);
+  get('requests-view').onclick = () => { if (currentStop === 0) expand(1); };
+
+  function expand(index) {
+    if (showingHandover) index = 2;
+    else if (selectedHospital) index = 1;
+    else if (requestState === 'assessment-ready') index = Math.min(index, 1);
+    currentStop = index;
+    app.dataset.height = stops[index];
+    grabber.setAttribute('aria-label', 'Resize bottom sheet. ' + stopNames[index] + '.');
+    get('ambulance').hidden = index === 0 || Boolean(requestState);
+    get('requests').hidden = index === 0 || Boolean(requestState);
+    get('map-view').setAttribute('aria-pressed', String(index === 0));
+    get('requests-view').setAttribute('aria-pressed', String(index !== 0));
+    app.querySelector('header').inert = index === 2;
+    get('map').inert = index === 2;
+    get('locate').hidden = index === 2;
+  }
+
+  function receiveRequest() {
+    if (idleLocation) {
+      idleLocation = undefined;
+      ambulanceMarker?.setLngLat(point);
+      map?.jumpTo(defaultCamera());
+    }
+    requestState = 'incoming';
+    showingRequestDetails = false;
+    get('dispatch-feedback').textContent = '';
+    get('pickup-estimate').textContent = (routeDistances.at(-1) * 111.2).toFixed(1) +
+      ' km · Estimated pickup at ' + new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+        .format(Date.now() + pickup.minutes * 60000);
+    app.classList.add('request-arriving');
+    if (drag) finishDrag({ pointerId: drag.pointerId }, true);
+    get('pickup-name').textContent = pickup.name;
+    get('pickup-detail').textContent = pickup.landmark;
+    get('pickup-eta').textContent = pickup.minutes + ' minutes to pick up';
+    get('pickup-eta').classList.remove('is-driving');
+    get('dispatch-note').textContent = pickup.report;
+    if (map) {
+      const marker = document.createElement('div');
+      marker.className = 'pickup-marker';
+      marker.setAttribute('role', 'img');
+      marker.setAttribute('aria-label', 'Pickup at ' + pickup.name);
+      const label = document.createElement('span');
+      label.textContent = pickup.name;
+      marker.append(app.querySelector('.pickup-card svg').cloneNode(true), label);
+      pickupMarker = new maplibregl.Marker({ element: marker, anchor: 'bottom' }).setLngLat(pickup.point).addTo(map);
+      if (map.getLayer('demo-pickup-route')) map.setLayoutProperty('demo-pickup-route', 'visibility', 'visible');
+    }
+    renderAvailability();
+    expand(1);
+  }
+
+  function evidenceMarkup(row) {
+    const labels = keys => keys.map(key => capabilityNames[key]).join(', ');
+    const evidence = [
+      row.confirmed.length && ['available', '✓', 'Reported available', labels(row.confirmed)],
+      row.verify.length && ['review', '!', 'Needs verification', labels(row.verify)],
+      row.missing.length && ['unavailable', '×', 'Reported unavailable', labels(row.missing)]
+    ].filter(Boolean);
+    if (!evidence.length) evidence.push(['review', '!', 'Needs verification', 'Patient needs unknown']);
+    return evidence.map(([style, marker, title, detail]) =>
+      '<li class="evidence-item evidence-' + style + '"><span aria-hidden="true">' + marker +
+      '</span><div><strong>' + title + '</strong> · ' + detail + '</div></li>'
+    ).join('');
+  }
+
+  function updateHospitalRoute() {
+    map?.getSource('hospital-preview-route')?.setData(hospitalRemainingRoute ?? (selectedHospital ? {
+      type: 'Feature', properties: {},
+      geometry: { type: 'LineString', coordinates: selectedHospital.route }
+    } : emptyRoute));
+  }
+
+  function openHospital(row, trigger) {
+    if (hospitalChoice) return;
+    if (!selectedHospital) hospitalTrigger = trigger;
+    selectedHospital = row;
+    get('hospital-eta').textContent = row.minutes + ' min';
+    get('hospital-distance').textContent = row.km.toFixed(1) + ' km';
+    get('detail-evidence').innerHTML = evidenceMarkup(row);
+    updateHospitalRoute();
+    renderAvailability();
+    expand(1);
+    sheet.querySelector('.body').scrollTop = 0;
+    get('heading').focus({ preventScroll: true });
+  }
+
+  function showHospitals(needs) {
+    const rows = hospitals.map(hospital => {
+      const confirmed = needs.filter(key => hospital.reports[key] === true);
+      const missing = needs.filter(key => hospital.reports[key] === false);
+      const verify = needs.filter(key => hospital.reports[key] === undefined);
+      return { ...hospital, confirmed, missing, verify, tier: missing.length ? 2 : verify.length ? 1 : 0 };
+    }).sort((a, b) => a.tier - b.tier || a.minutes - b.minutes);
+    const closest = Math.min(...rows.map(row => row.km));
+    const list = get('hospital-list');
+    list.replaceChildren();
+    hospitalMarkers.splice(0).forEach(marker => marker.remove());
+    rows.forEach((row, index) => {
+      const rank = index + 1;
+      const recommended = index === 0 && needs.length > 0 && row.tier === 0;
+      const li = document.createElement('li');
+      li.className = 'hospital-row';
+      li.dataset.recommended = String(recommended);
+      // All inserted row values come from the local fixture and capability labels.
+      const summary = recommended ? 'Recommended' : row.missing.length ? 'Resource gap' : row.verify.length || !needs.length ? 'Verify' : 'Match';
+      li.innerHTML = '<span class="hospital-rank" aria-label="Rank ' + rank + '">' + rank +
+        '</span><div><strong>' + row.name +
+        '</strong><p class="cg-meta">' + summary + (row.km === closest ? ' · Closest' : '') +
+        '</p></div><div class="hospital-travel"><strong>' + row.minutes + ' min</strong><span class="cg-meta">' +
+        row.km.toFixed(1) + ' km</span></div><ul class="hospital-evidence">' + evidenceMarkup(row) + '</ul>';
+      const hit = document.createElement('button');
+      hit.className = 'hospital-row-hit';
+      hit.type = 'button';
+      hit.setAttribute('aria-label', 'View ' + row.name + ', ' + row.minutes + ' minutes');
+      hit.onclick = () => openHospital(row, hit);
+      li.append(hit);
+      list.append(li);
+      if (map) {
+        const marker = document.createElement('button');
+        marker.type = 'button';
+        marker.className = 'hospital-marker';
+        const number = document.createElement('span');
+        number.className = 'hospital-marker-number';
+        number.textContent = rank;
+        const name = document.createElement('span');
+        name.className = 'hospital-marker-name';
+        name.textContent = row.name;
+        marker.append(number, name);
+        marker.dataset.hospital = row.name;
+        marker.setAttribute('aria-label', 'View ' + row.name + ', ' + row.minutes + ' minutes');
+        marker.setAttribute('aria-pressed', 'false');
+        marker.onclick = () => openHospital(row, marker);
+        hospitalMarkers.push(new maplibregl.Marker({ element: marker, anchor: 'top', offset: [0, -16] }).setLngLat(row.route.at(-1)).addTo(map));
+      }
+    });
+    map?.jumpTo(hospitalCamera());
+  }
+
+  grabber.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    grabber.setPointerCapture(event.pointerId);
+    const viewport = app.clientHeight;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const bottomPadding = currentStop === 2 ? 70 : 12;
+    const safeBottom = Math.max(0, parseFloat(getComputedStyle(sheet).paddingBottom) - bottomPadding);
+    const limit = requestState === 'assessment-ready' ? viewport - Math.min(208, viewport * .4) : viewport;
+    const minHeight = Math.min(limit, (requestState === 'assessment-ready' ? 15.5 : 14) * rem + safeBottom);
+    drag = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: sheet.getBoundingClientRect().height,
+      heights: stops.map(stop => Math.min(limit, Math.max(minHeight, viewport * stop / 100))),
+      viewport: requestState === 'assessment-ready' ? Math.min(limit, Math.max(minHeight, viewport / 2)) : viewport,
+      moved: false
+    };
+    app.classList.add('dragging');
+    app.style.setProperty('--drag-height', drag.startHeight + 'px');
+  });
+
+  grabber.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.pointerId) return;
+    const delta = drag.startY - event.clientY;
+    if (!drag.moved && Math.abs(delta) < 6) return;
+    drag.moved = true;
+    drag.height = Math.max(drag.heights[0], Math.min(drag.viewport, drag.startHeight + delta));
+    app.style.setProperty('--drag-height', drag.height + 'px');
+  });
+
+  function finishDrag(event, cancelled = false) {
+    if (event.pointerId !== drag?.pointerId) return;
+    if (drag.moved && !cancelled) {
+      const nearest = drag.heights.reduce((best, height, index) =>
+        Math.abs(height - drag.height) < Math.abs(drag.heights[best] - drag.height) ? index : best,
+        currentStop
+      );
+      expand(nearest);
+    }
+    drag = undefined;
+    app.classList.remove('dragging');
+    // Commit the held height with transitions enabled before releasing to its detent.
+    sheet.getBoundingClientRect();
+    app.style.removeProperty('--drag-height');
+  }
+  grabber.addEventListener('pointerup', event => {
+    const tapped = event.pointerId === drag?.pointerId && !drag.moved;
+    finishDrag(event);
+    if (tapped) expand((currentStop + 1) % stops.length);
+  });
+  grabber.addEventListener('pointercancel', event => finishDrag(event, true));
+  grabber.addEventListener('lostpointercapture', event => finishDrag(event, true));
+  grabber.addEventListener('click', event => {
+    if (event.detail === 0) expand((currentStop + 1) % stops.length);
+  });
+  grabber.addEventListener('keydown', event => {
+    const next = { ArrowUp: currentStop + 1, ArrowDown: currentStop - 1, Home: 0, End: 2 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    expand(Math.max(0, Math.min(stops.length - 1, next)));
+  });
+  function renderAvailability() {
+    const incoming = requestState === 'incoming';
+    const accepted = requestState === 'accepted';
+    const arrivalReady = requestState === 'arrival-ready';
+    const arrived = requestState === 'arrived';
+    const assessmentReady = requestState === 'assessment-ready';
+    const pickupReview = requestState === 'pickup-review';
+    const assessmentFlow = arrived || assessmentReady;
+    const transporting = hospitalChoice === 'departed';
+    const rejected = requestState === 'rejected';
+    if (assessmentFlow) {
+      get('heading').textContent = selectedHospital?.name ?? (assessmentReady ? 'Hospital options' : 'Patient assessment');
+      get('status').textContent = transportReached ? 'Hospital reached' : disruptionDecision ? 'Transport paused' : transporting ? 'En route' : hospitalChoice === 'selected' ? 'Destination set' : selectedHospital ? 'Route preview' : assessmentReady ? hospitals.length + ' hospitals' : 'At pickup';
+    } else {
+      get('heading').textContent = incoming ? (showingRequestDetails ? 'Emergency details' : 'Incoming emergency') : accepted ? 'Pickup assigned' : arrivalReady || pickupReview ? 'Pickup reached' : rejected ? 'Request rejected' : available ? 'Waiting for requests' : 'Ready to go on duty?';
+      get('status').textContent = incoming ? 'New request' : accepted ? 'En route' : arrivalReady ? 'Confirm arrival' : pickupReview ? 'At pickup' : rejected ? 'Rejected' : available ? 'Available' : 'Off duty';
+    }
+    get('status').classList.toggle('cg-status--ready', arrived || (available && !requestState));
+    get('status').classList.toggle('cg-status--review', incoming);
+    get('crew').hidden = Boolean(requestState);
+    get('assignment').hidden = !requestState || assessmentFlow;
+    app.classList.toggle('assessing', arrived);
+    app.classList.toggle('hospital-results', assessmentReady);
+    app.classList.toggle('hospital-preview', Boolean(selectedHospital));
+    grabber.hidden = arrived || Boolean(selectedHospital);
+    get('field-tabs').hidden = assessmentFlow;
+    get('assessment').hidden = !arrived;
+    get('assessment-summary').hidden = !assessmentReady || Boolean(selectedHospital);
+    get('assessment-actions').hidden = !arrived;
+    get('edit-assessment').hidden = !assessmentReady || Boolean(selectedHospital);
+    get('hospital-detail').hidden = !selectedHospital || transporting;
+    get('transport').hidden = !transporting || comparingAlternatives;
+    get('hospital-alternatives').hidden = !comparingAlternatives;
+    get('alternative-actions').hidden = !comparingAlternatives;
+    get('disruption-actions').hidden = !disruptionDecision || comparingAlternatives;
+    if (comparingAlternatives) {
+      get('heading').textContent = 'Alternative hospitals';
+      get('status').textContent = 'Transport paused';
+    }
+    if (confirmedHospitalArrival) {
+      get('heading').textContent = showingHandover
+        ? (incidentCompleted ? 'Incident completed' : hospitalAcknowledged ? 'Incident completion' : 'Hospital handover')
+        : selectedHospital.name;
+      get('status').textContent = incidentCompleted ? 'Closed' : hospitalAcknowledged ? 'Acknowledged' : handoverRecorded ? 'Handover recorded' : 'Arrival confirmed';
+    }
+    app.classList.toggle('assessing', arrived || showingHandover);
+    get('transport').hidden = !transporting || comparingAlternatives || showingHandover;
+    get('confirm-hospital-arrival').hidden = !transportReached || Boolean(confirmedHospitalArrival);
+    get('resume-handover').hidden = !confirmedHospitalArrival || showingHandover;
+    get('handover').hidden = !showingHandover;
+    get('handover-actions').hidden = !showingHandover;
+    get('handover-form').hidden = Boolean(handoverRecorded);
+    get('handover-receipt').hidden = !handoverRecorded;
+    get('record-handover').hidden = Boolean(handoverRecorded);
+    get('handover-actions').classList.toggle('completion-actions', Boolean(incidentCompleted));
+    get('back-to-hospital-arrival').hidden = Boolean(incidentCompleted);
+    get('complete-incident').hidden = !hospitalAcknowledged || Boolean(incidentCompleted);
+    get('return-available').hidden = !incidentCompleted;
+    get('completion-receipt').hidden = !incidentCompleted;
+    get('handover-acknowledgement').textContent = hospitalAcknowledged ? 'Acknowledged by hospital' : 'Awaiting receiving team acknowledgement';
+    get('handover-acknowledgement').classList.toggle('cg-status--ready', Boolean(hospitalAcknowledged));
+    get('handover-acknowledgement-source').hidden = !hospitalAcknowledged;
+    get('last-completion').hidden = Boolean(requestState) || !lastCompletion;
+    get('hospital-detail-actions').hidden = !selectedHospital || hospitalChoice === 'departed';
+    get('back-to-hospitals').hidden = Boolean(hospitalChoice);
+    get('select-hospital').hidden = Boolean(hospitalChoice);
+    get('depart-hospital').textContent = hospitalChoice === 'selected' ? 'Start transport' : 'Depart & alert';
+    get('hospital-alert-status').hidden = !hospitalChoice;
+    get('hospital-alert-status').textContent = hospitalChoice ? 'Pre-alert recorded · Awaiting response' : '';
+    for (const marker of hospitalMarkers) {
+      const button = marker.getElement();
+      button.setAttribute('aria-pressed', String(button.dataset.hospital === selectedHospital?.name));
+      button.disabled = Boolean(hospitalChoice);
+      button.hidden = transporting && !comparingAlternatives && button.dataset.hospital !== selectedHospital.name;
+    }
+    get('availability').hidden = Boolean(requestState);
+    get('request-actions').hidden = !incoming;
+    get('request-details').hidden = !incoming;
+    get('request-details').textContent = showingRequestDetails ? 'Back to request' : 'View emergency details';
+    get('request-details').setAttribute('aria-expanded', String(incoming && showingRequestDetails));
+    get('request-details').setAttribute('aria-controls', 'dispatch-detail');
+    get('dispatch-detail').hidden = !incoming || !showingRequestDetails;
+    get('arrive-pickup').hidden = !arrivalReady && !pickupReview;
+    get('arrive-pickup').textContent = pickupReview ? 'Resume assessment' : 'Arrived at pickup';
+    get('unit-status').textContent = available ? 'Available for emergency assignments' : 'Off duty';
+    get('queue').textContent = available ? 'No emergency requests yet.' : 'Go available to start waiting for dispatch.';
+    get('availability').textContent = available ? 'Go off duty' : 'Go available';
+    get('availability').classList.toggle('light-button--bordered', available);
+  }
+  get('availability').onclick = () => {
+    clearTimeout(requestTimer);
+    available = !available;
+    renderAvailability();
+    if (available) requestTimer = setTimeout(receiveRequest, 1800);
+  };
+  function recordDecision(decision) {
+    if (requestState !== 'incoming') return;
+    requestState = decision;
+    app.classList.remove('request-arriving');
+    renderAvailability();
+    grabber.focus();
+    if (decision === 'accepted') {
+      expand(1);
+      driveToPickup();
+    }
+  }
+  get('accept').onclick = () => recordDecision('accepted');
+  get('reject').onclick = () => recordDecision('rejected');
+  get('request-details').onclick = () => {
+    if (requestState !== 'incoming') return;
+    showingRequestDetails = !showingRequestDetails;
+    renderAvailability();
+    if (showingRequestDetails && currentStop === 0) expand(1);
+  };
+  get('preview-pickup').onclick = () => {
+    expand(1);
+    map?.jumpTo(defaultCamera());
+    get('heading').focus({ preventScroll: true });
+  };
+  get('contact-dispatch').onclick = () => {
+    const dialog = get('dispatch-dialog');
+    dialog.returnValue = '';
+    dialog.showModal();
+  };
+  get('dispatch-dialog').addEventListener('close', event => {
+    if (event.currentTarget.returnValue === 'callback') {
+      get('dispatch-feedback').textContent = 'Callback request recorded in this preview.';
+    }
+  });
+  get('arrive-pickup').onclick = () => {
+    if (requestState !== 'arrival-ready' && requestState !== 'pickup-review') return;
+    requestState = 'arrived';
+    expand(2);
+    renderAvailability();
+    sheet.querySelector('.body').scrollTop = 0;
+    get('assessment').classList.add('stage-in');
+    get('heading').focus({ preventScroll: true });
+  };
+  get('heading').tabIndex = -1;
+  get('assessment').onsubmit = event => {
+    event.preventDefault();
+    if (requestState !== 'arrived') return;
+    const form = get('assessment');
+    const needs = [...form.querySelectorAll('input:checked')].map(input => input.value);
+    get('submitted-needs').textContent = needs.length ? 'Needs: ' + needs.map(key => capabilityNames[key]).join(' · ') : 'Needs unknown';
+    requestState = 'assessment-ready';
+    renderAvailability();
+    expand(1);
+    showHospitals(needs);
+    get('assessment-summary').classList.add('stage-in');
+    sheet.querySelector('.body').scrollTop = 0;
+    get('heading').focus({ preventScroll: true });
+  };
+  get('back-to-pickup').onclick = () => {
+    requestState = 'pickup-review';
+    get('assessment').classList.remove('stage-in');
+    renderAvailability();
+    expand(1);
+    get('arrive-pickup').focus({ preventScroll: true });
+  };
+  get('edit-assessment').onclick = () => {
+    hospitalMarkers.splice(0).forEach(marker => marker.remove());
+    get('assessment-summary').classList.remove('stage-in');
+    requestState = 'arrived';
+    renderAvailability();
+    expand(2);
+    map?.jumpTo(defaultCamera());
+    get('heading').focus({ preventScroll: true });
+  };
+  get('back-to-hospitals').onclick = () => {
+    if (hospitalChoice) return;
+    selectedHospital = undefined;
+    updateHospitalRoute();
+    renderAvailability();
+    hospitalTrigger?.focus({ preventScroll: true });
+    hospitalTrigger = undefined;
+  };
+  get('select-hospital').onclick = () => {
+    if (!selectedHospital || hospitalChoice) return;
+    hospitalChoice = 'selected';
+    renderAvailability();
+    get('depart-hospital').focus();
+  };
+  get('depart-hospital').onclick = () => {
+    if (!selectedHospital || hospitalChoice === 'departed') return;
+    hospitalChoice = 'departed';
+    transportDeparture = new Date();
+    const { route, minutes, km } = selectedHospital;
+    const originIndex = hospitals.findIndex(hospital => hospital.name === selectedHospital.name);
+    const detour = hospitalDetours[originIndex];
+    const hasReadyReply = selectedHospital.name === 'Hospital B';
+    pickupMarker?.remove();
+    pickupMarker = undefined;
+    renderAvailability();
+    if (map) map.jumpTo(hospitalCamera());
+    sheet.querySelector('.body').scrollTop = 0;
+    get('heading').focus({ preventScroll: true });
+    get('transport-disruption').hidden = true;
+    function setReadiness(label, note, ready = false) {
+      const status = get('transport-readiness');
+      status.textContent = label;
+      status.classList.toggle('cg-status--ready', ready);
+      status.classList.toggle('cg-status--review', !ready);
+      get('transport-readiness-note').textContent = note;
+    }
+    setReadiness('Awaiting hospital response', 'Pre-alert recorded');
+    let previousSeconds;
+    function showEstimate(time, distance) {
+      const seconds = Math.ceil(time * 60);
+      if (seconds !== previousSeconds) {
+        previousSeconds = seconds;
+        get('transport-eta').textContent = seconds ? countdown(seconds) + ' to hospital' : 'At hospital';
+        get('transport-distance').textContent = distance.toFixed(1) + ' km remaining';
+      }
+    }
+    function showRoute(remaining) {
+      hospitalRemainingRoute = remaining;
+      updateHospitalRoute();
+    }
+    function useRoute(plan, nextMinutes) {
+      activeDetour = [route[1], ...plan.coordinates.slice(1, -1), selectedHospital.route.at(-1)]
+        .filter((coordinate, index, path) => !index || coordinate.some((value, axis) => value !== path[index - 1][axis]));
+      showEstimate(nextMinutes, plan.kilometers);
+      showRoute({ ...routeData, geometry: { type: 'LineString', coordinates: activeDetour } });
+      if (map) map.jumpTo(hospitalCamera());
+    }
+    function continueDrive(nextMinutes, kilometers) {
+      disruptionDecision = false;
+      comparingAlternatives = false;
+      renderAvailability();
+      get('heading').focus({ preventScroll: true });
+      animateDrive(activeDetour, measureRoute(activeDetour), 14000, showRoute, progress => {
+        showEstimate(nextMinutes * (1 - progress), kilometers * (1 - progress));
+        if (progress === 1) {
+          transportReached = true;
+          renderAvailability();
+        }
+      });
+    }
+    function startDetour(minutesBefore) {
+      // The fixture closes the original road after a reply covering the original ETA ± 5 minutes.
+      const delay = 9;
+      const revisedMinutes = minutesBefore + delay;
+      // Hospital A's access road has no verified bypass in the preview data.
+      const hasDetour = originIndex !== 0;
+      disruptionDecision = true;
+      const closed = get('transport-disruption');
+      closed.querySelector('strong').textContent = hasDetour ? 'Road closure · Detour available' : 'Road closure · Route unavailable';
+      get('disruption-eta').textContent = hasDetour
+        ? 'Previous ETA ' + countdown(Math.ceil(minutesBefore * 60)) + ' · +' + delay + ' min'
+        : 'Compare alternative hospitals to continue.';
+      closed.hidden = false;
+      setReadiness(hasReadyReply ? 'Reconfirmation required' : 'Awaiting hospital response',
+        hasReadyReply ? 'Revised ETA exceeds the confirmed window.' : hasDetour ? 'Updated ETA recorded. No earlier confirmation.' : 'No ETA available for the current destination.');
+      if (map) {
+        const marker = document.createElement('div');
+        marker.className = 'closure-marker';
+        marker.textContent = '×';
+        marker.setAttribute('role', 'img');
+        marker.setAttribute('aria-label', 'Closed road on the previous route');
+        const lastOpen = route[hasDetour ? 2 : 1];
+        const nextPoint = route[hasDetour ? 3 : 2];
+        closureMarker = new maplibregl.Marker({ element: marker })
+          .setLngLat(lastOpen.map((value, axis) => (value + nextPoint[axis]) / 2)).addTo(map);
+      }
+      get('continue-detour').hidden = !hasDetour;
+      if (hasDetour) useRoute(detour, revisedMinutes);
+      else {
+        get('transport-eta').textContent = 'ETA unavailable';
+        get('transport-distance').textContent = 'Transport paused at the closure';
+        showRoute(emptyRoute);
+      }
+      renderAvailability();
+      get('continue-detour').onclick = () => {
+        closed.querySelector('strong').textContent = 'Road closure · Detour active';
+        continueDrive(revisedMinutes, detour.kilometers);
+      };
+      get('review-alternatives').onclick = () => {
+        comparingAlternatives = true;
+        get('alternative-current').textContent = 'Current destination · ' + selectedHospital.name;
+        const routes = originIndex === 0
+          ? [null, hospitalSwitchRoutes[1], hospitalSwitchRoutes[2]]
+          : [hospitalSwitchRoutes[0], hospitalDetours[1], hospitalDetours[2]];
+        const options = hospitals.map((hospital, index) => ({ hospital, plan: routes[index], index }))
+          .filter(option => option.index !== originIndex)
+          .sort((a, b) => a.plan.minutes - b.plan.minutes);
+        const list = get('alternative-options');
+        list.replaceChildren();
+        get('confirm-alternative').disabled = true;
+        for (const { hospital, plan, index } of options) {
+          const row = document.createElement('label');
+          row.className = 'alternative-option';
+          row.innerHTML = '<input type="radio" name="alternative-hospital" value="' + index +
+            '"><span><strong>' + hospital.name + '</strong><small>Readiness unconfirmed</small></span>' +
+            '<span class="hospital-travel"><strong>' + plan.minutes + ' min</strong><small>' +
+            plan.kilometers.toFixed(1) + ' km</small></span>';
+          list.append(row);
+        }
+        list.onchange = () => { get('confirm-alternative').disabled = !list.querySelector(':checked'); };
+        get('confirm-alternative').onclick = () => {
+          const checked = list.querySelector(':checked');
+          const option = options.find(candidate => String(candidate.index) === checked?.value);
+          if (!option || !disruptionDecision) return;
+          selectedHospital = option.hospital;
+          closed.hidden = true;
+          setReadiness('Awaiting hospital response', 'New destination pre-alert recorded in this preview.');
+          useRoute(option.plan, option.plan.minutes);
+          continueDrive(option.plan.minutes, option.plan.kilometers);
+        };
+        renderAvailability();
+        if (map) map.jumpTo(hospitalCamera());
+        sheet.querySelector('.body').scrollTop = 0;
+        get('heading').focus({ preventScroll: true });
+      };
+      get('back-to-detour').onclick = () => {
+        comparingAlternatives = false;
+        renderAvailability();
+        if (map) map.jumpTo(hospitalCamera());
+        get('review-alternatives').focus({ preventScroll: true });
+      };
+    }
+    const distances = measureRoute(route);
+    const firstLegFraction = distances[1] / distances.at(-1);
+    showEstimate(minutes, km);
+    animateDrive(route.slice(0, 2), distances.slice(0, 2), 6500, remaining => {
+      if (remaining.geometry) showRoute({
+        ...routeData, geometry: { type: 'LineString', coordinates: [...remaining.geometry.coordinates, ...route.slice(2)] }
+      });
+    }, progress => {
+      const portionLeft = 1 - firstLegFraction * progress;
+      showEstimate(minutes * portionLeft, km * portionLeft);
+      if (hasReadyReply && progress >= .3 && progress < 1 && get('transport-readiness').textContent !== 'Confirmed ready') {
+        setReadiness('Confirmed ready', 'Receiving window covers the original ETA.', true);
+      }
+      if (progress === 1) startDetour(minutes * portionLeft);
+    });
+  };
+  const handoverTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  function openHandover() {
+    showingHandover = true;
+    get('handover-destination').textContent = 'CG-014 · AMB-12 · Kalina pickup to ' + selectedHospital.name;
+    get('handover-timeline').textContent = 'Departed ' + handoverTime.format(transportDeparture) +
+      ' · Arrived ' + handoverTime.format(confirmedHospitalArrival);
+    get('handover-readiness').textContent = 'Readiness at arrival · ' + get('transport-readiness').textContent;
+    get('handover-needs').textContent = get('submitted-needs').textContent;
+    get('handover-observations').textContent = get('assessment-note').value.trim() || 'No crew observations recorded.';
+    renderAvailability();
+    expand(2);
+    resultsBody.scrollTop = 0;
+    get('heading').focus({ preventScroll: true });
+  }
+  get('confirm-hospital-arrival').onclick = () => {
+    if (!transportReached || confirmedHospitalArrival) return;
+    confirmedHospitalArrival = new Date();
+    openHandover();
+  };
+  get('resume-handover').onclick = openHandover;
+  get('back-to-hospital-arrival').onclick = () => {
+    showingHandover = false;
+    renderAvailability();
+    expand(1);
+    get('resume-handover').focus({ preventScroll: true });
+  };
+  get('handover-form').onsubmit = event => {
+    event.preventDefault();
+    if (!confirmedHospitalArrival || handoverRecorded) return;
+    const recipient = get('handover-recipient');
+    if (!recipient.value.trim()) {
+      recipient.value = '';
+      recipient.reportValidity();
+      return;
+    }
+    handoverRecorded = new Date();
+    get('handover-record').textContent = recipient.value.trim() + ' · ' + handoverTime.format(handoverRecorded);
+    const note = get('handover-note').value.trim();
+    get('handover-record-note').textContent = note;
+    get('handover-record-note').hidden = !note;
+    renderAvailability();
+    resultsBody.scrollTop = resultsBody.scrollHeight;
+    get('heading').focus({ preventScroll: true });
+    const recordedHandover = handoverRecorded;
+    acknowledgementTimer = setTimeout(() => {
+      if (handoverRecorded !== recordedHandover || hospitalAcknowledged) return;
+      hospitalAcknowledged = new Date();
+      get('handover-acknowledgement-source').textContent = selectedHospital.name +
+        ' receiving desk · ' + handoverTime.format(hospitalAcknowledged) + ' · Preview event';
+      renderAvailability();
+    }, 2500);
+  };
+  get('complete-incident').onclick = () => {
+    if (!hospitalAcknowledged || incidentCompleted) return;
+    incidentCompleted = new Date();
+    get('completion-time').textContent = 'CG-014 · Closed at ' + handoverTime.format(incidentCompleted);
+    renderAvailability();
+    resultsBody.scrollTop = resultsBody.scrollHeight;
+    get('heading').focus({ preventScroll: true });
+  };
+  get('return-available').onclick = () => {
+    if (!incidentCompleted) return;
+    lastCompletion = 'Last completed · CG-014 · ' + selectedHospital.name;
+    idleLocation = selectedHospital.route.at(-1);
+    get('last-completion').textContent = lastCompletion;
+    clearActiveIncident();
+    available = true;
+    renderAvailability();
+    expand(0);
+    get('locate').click();
+    get('heading').focus({ preventScroll: true });
+  };
+  get('profile').onclick = () => get('driver').showModal();
+  function clearActiveIncident() {
+    clearTimeout(requestTimer);
+    clearTimeout(acknowledgementTimer);
+    cancelAnimationFrame(driveFrame);
+    requestState = null;
+    selectedHospital = undefined;
+    hospitalChoice = undefined;
+    transportReached = false;
+    transportDeparture = undefined;
+    confirmedHospitalArrival = undefined;
+    handoverRecorded = undefined;
+    hospitalAcknowledged = undefined;
+    incidentCompleted = undefined;
+    showingHandover = false;
+    get('handover-form').reset();
+    activeDetour = undefined;
+    disruptionDecision = false;
+    comparingAlternatives = false;
+    closureMarker?.remove();
+    closureMarker = undefined;
+    hospitalRemainingRoute = undefined;
+    hospitalTrigger = undefined;
+    updateHospitalRoute();
+    remainingRoute = routeData;
+    map?.getSource('demo-pickup-route')?.setData(remainingRoute);
+    hospitalMarkers.splice(0).forEach(marker => marker.remove());
+    get('assessment-summary').classList.remove('stage-in');
+    get('assessment').classList.remove('stage-in');
+    get('assessment').reset();
+    app.classList.remove('request-arriving');
+    pickupMarker?.remove();
+    pickupMarker = undefined;
+    if (map?.getLayer('demo-pickup-route')) map.setLayoutProperty('demo-pickup-route', 'visibility', 'none');
+  }
+  get('reset').onclick = () => {
+    clearActiveIncident();
+    lastCompletion = undefined;
+    idleLocation = undefined;
+    ambulanceMarker?.setLngLat(point);
+    available = false;
+    renderAvailability();
+    expand(0);
+    get('locate').click();
+    get('driver').close();
+  };
+</script>
+</html>

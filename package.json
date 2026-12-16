@@ -1,0 +1,28 @@
+{
+  "name": "caregrid",
+  "version": "1.0.0",
+  "description": "",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "node --test docs/caregrid/rules.test.mjs tests/domain.mjs tests/field-entry.mjs",
+    "dev": "convex dev",
+    "build": "tsc -p convex/tsconfig.json --noEmit",
+    "integration": "node tests/server.mjs",
+    "build:field": "node scripts/build-field.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "convex": "^1.51.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "type": "module",
+  "private": true
+}

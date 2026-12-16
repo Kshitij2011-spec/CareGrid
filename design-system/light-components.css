@@ -1,0 +1,151 @@
+/* Web equivalents of the Apple iOS UI Kit light button, sheet and tab bar patterns. */
+:root {
+  color-scheme: light;
+  --light-blue: #005fc7;
+  --light-blue-pressed: #004eaa;
+  --light-fill: #f2f2f7;
+  --light-fill-pressed: #e2e2ea;
+  --light-bordered-fill: rgb(118 118 128 / 12%);
+  --light-destructive-fill: rgb(255 56 60 / 14%);
+  --light-selected-fill: rgb(120 120 128 / 16%);
+  --light-hairline: rgb(0 0 0 / 12%);
+  --light-glass: rgb(255 255 255 / 88%);
+  --light-shadow: 0 8px 15px rgb(0 0 0 / 2%), 0 0 0 .5px #dbdbdb;
+  --light-sheet-radius: 34px;
+  --light-sheet-large-radius: 38px;
+  --light-group-radius: 26px;
+  --light-sheet-duration: 340ms;
+  --light-press-duration: 180ms;
+  --light-spring: cubic-bezier(.19, 1, .22, 1);
+}
+
+/* Sampled critically damped step response, normalized to settle at 1. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --light-spring: linear(0, .0905, .265, .4435, .5958, .7149, .8033, .8667,
+      .9112, .9417, .9625, .9764, .9856, .9917, .9957, .9983, 1);
+  }
+}
+
+.light-button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 50px;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--light-blue);
+  color: white;
+  font: 400 1.0625rem/1.125rem var(--font);
+  cursor: pointer;
+}
+
+.light-button:active { background: var(--light-blue-pressed); }
+.light-button--bordered { background: var(--light-bordered-fill); color: var(--light-blue); }
+.light-button--bordered:active { background: var(--light-fill-pressed); }
+.light-button--destructive { background: var(--light-destructive-fill); color: var(--unavailable); }
+
+.light-button:disabled, .light-symbol:disabled {
+  background: var(--light-fill);
+  color: var(--muted);
+  cursor: default;
+}
+
+.light-glass {
+  background: var(--light-glass);
+  border: .5px solid rgb(255 255 255 / 90%);
+  box-shadow: var(--light-shadow);
+  backdrop-filter: blur(6px);
+}
+
+.light-symbol {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  padding: 4px;
+  border-radius: 50%;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.light-symbol:not(.light-glass) { border: 0; background: var(--light-fill); }
+.light-symbol:active:not(:disabled) { background: var(--light-fill-pressed); }
+.light-symbol svg { inline-size: 17px; block-size: 17px; }
+
+.light-close {
+  position: relative;
+  inline-size: 44px;
+  block-size: 44px;
+  z-index: 0;
+}
+.light-close:not(.light-glass) { background: transparent; }
+.light-close::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--light-bordered-fill);
+}
+.light-close svg { inline-size: 20px; block-size: 20px; }
+
+.light-sheet {
+  background: var(--surface);
+  box-shadow: 0 15px 50px rgb(0 0 0 / 18%);
+}
+
+.light-tab-bar {
+  display: flex;
+  gap: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+}
+
+.light-tab {
+  display: grid;
+  min-width: 68.8px;
+  min-height: 54px;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 .625rem/.75rem var(--font);
+  letter-spacing: -.1px;
+  cursor: pointer;
+}
+
+.light-tab svg { inline-size: 18px; block-size: 18px; }
+.light-tab[aria-pressed="true"] { background: var(--light-selected-fill); color: var(--light-blue); }
+.light-tab:active { background: var(--light-fill-pressed); }
+
+.light-input {
+  min-block-size: max(52px, 3rem);
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid #e5e5e5;
+  border-radius: 12px;
+  background: var(--light-fill);
+  font: 500 1.0625rem/1.25rem var(--font);
+}
+textarea.light-input { padding-block: 16px; }
+.light-input::placeholder { color: var(--muted); opacity: 1; }
+
+.light-button, .light-symbol, .light-tab {
+  transition: scale var(--light-press-duration) var(--light-spring),
+    background-color var(--light-press-duration) var(--light-spring);
+}
+:is(.light-button, .light-symbol, .light-tab):active:not(:disabled) { scale: .97; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.light-button, .light-symbol, .light-tab) { transition: none; }
+  :is(.light-button, .light-symbol, .light-tab):active:not(:disabled) { scale: 1; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .light-glass { background: var(--surface); backdrop-filter: none; }
+}

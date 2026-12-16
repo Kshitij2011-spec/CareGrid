@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CareGrid Design System</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="light-components.css?v=2">
+<style>
+  main { margin: auto; max-width: 76rem; padding: clamp(1rem, 4vw, 3rem); display: grid; gap: 2rem; }
+  header { display: grid; gap: 1rem; max-width: 45rem; }
+  .brand { font-weight: 750; color: var(--action); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 1.5rem; }
+  .column { display: grid; gap: 1.5rem; }
+  .colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .75rem; }
+  .swatch { padding: .75rem; min-height: 4.5rem; border-radius: .75rem; color: white; background: var(--swatch); }
+  .specimen { border: 1px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; background: #e5edf0; }
+  .route { padding: 1rem; min-height: 12rem; display: grid; align-content: space-between; background: repeating-linear-gradient(145deg, transparent 0 36px, #f7fafb 36px 41px), repeating-linear-gradient(42deg, #dbe8e9 0 45px, #f7fafb 45px 50px); }
+  .route-label { width: fit-content; background: white; padding: .5rem .75rem; border-radius: .75rem; }
+  .route-leg { display: flex; align-items: center; gap: .75rem; color: var(--action); font-weight: 700; }
+  .route-leg span { flex: 1; min-width: 1rem; border-top: 4px solid var(--action); }
+  .sample-action { width: 100%; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <header>
+    <p class="brand">CareGrid</p>
+    <h1>Design system</h1>
+    <p>Shared foundations for Field, Command, Receive, Connect, and Studio. Field specimens use fictional journey data.</p>
+  </header>
+  <div class="grid">
+    <div class="column">
+      <section class="cg-panel cg-stack" aria-labelledby="foundations">
+        <h2 id="foundations">Foundations</h2>
+        <div class="colors">
+          <div class="swatch" style="--swatch:var(--ink)">Ink<br><code>#10283D</code></div>
+          <div class="swatch" style="--swatch:var(--action)">Action<br><code>#1558A5</code></div>
+          <div class="swatch" style="--swatch:var(--ready)">Ready<br><code>#08634C</code></div>
+          <div class="swatch" style="--swatch:var(--review)">Review<br><code>#854900</code></div>
+          <div class="swatch" style="--swatch:var(--unavailable)">Unavailable<br><code>#9E2336</code></div>
+        </div>
+        <h3>Section title</h3>
+        <p>Use system type and sentence case for operational instructions.</p>
+        <p class="cg-meta">Supporting data · 14 px at default browser size</p>
+        <p class="cg-meta">Spacing 4 / 8 / 12 / 16 / 24 / 32 px · Minimum action height 48 px</p>
+      </section>
+      <section class="cg-panel cg-stack" aria-labelledby="components">
+        <h2 id="components">Actions and feedback</h2>
+        <div class="cg-row">
+          <button class="light-button" type="button">Start navigation</button>
+          <button class="light-button light-button--bordered" type="button">Review details</button>
+          <button class="light-button" type="button" disabled>Unavailable</button>
+        </div>
+        <div class="cg-row">
+          <span class="cg-status">Awaiting response</span>
+          <span class="cg-status cg-status--ready">Confirmed ready</span>
+          <span class="cg-status cg-status--review">Reconfirmation required</span>
+          <span class="cg-status cg-status--unavailable">Unable to receive</span>
+        </div>
+        <label for="notes">Crew note</label>
+        <input class="cg-input light-input" id="notes" placeholder="Add a fictional observation">
+        <div class="cg-banner"><strong>Connection lost</strong><br>Showing the last synced journey. Refresh before changing the destination.</div>
+      </section>
+    </div>
+    <section class="column" aria-labelledby="pattern">
+      <h2 id="pattern">Field journey pattern</h2>
+      <div class="specimen">
+        <div class="route" aria-label="Illustrative route from Kurla pickup to Hospital B">
+          <p class="route-label">Simulated route · 11 min</p>
+          <p class="route-label route-leg">Kurla pickup <span aria-hidden="true"></span> Hospital B</p>
+        </div>
+        <div class="cg-sheet light-sheet cg-stack">
+          <h3>Choose a destination</h3>
+          <p class="cg-meta" id="evidence">Resource reports and receiving responses are shown separately.</p>
+          <div class="cg-stack" role="group" aria-label="Hospital options" aria-describedby="evidence">
+            <label class="cg-choice"><input type="radio" name="destination" checked><span><strong>Hospital B</strong><br><span class="cg-meta">CT reported available</span></span><strong>11 min</strong></label>
+            <label class="cg-choice"><input type="radio" name="destination"><span><strong>Hospital C</strong><br><span class="cg-meta">CT needs verification</span></span><strong>14 min</strong></label>
+          </div>
+          <button class="light-button sample-action" type="button" id="review">Review selection</button>
+          <p class="cg-meta" id="selection" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  document.querySelector('#review').addEventListener('click', () => {
+    const choice = document.querySelector('input[name="destination"]:checked');
+    const hospital = choice.closest('label').querySelector('strong').textContent;
+    document.querySelector('#selection').textContent = hospital + ' selected for review.';
+  });
+</script>
+</html>

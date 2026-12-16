@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {compare,route,review,updateReply} from './rules.mjs';
+const s=JSON.parse(readFileSync(new URL('./scenario.json',import.meta.url)));
+const r={requestId:'B1',revision:1,state:'ready',start:5,end:15},c={requestId:'B1',revision:1,eta:10,now:0};
+test('order',()=>assert.deepEqual(compare(s).map(x=>[x.id,x.status]),[['B','supported'],['C','verify'],['A','mismatch']]));
+test('no assessment',()=>assert.ok(compare({...s,needs:[]}).every(x=>x.status==='pending')));
+for(const age of [-1,15,99])test('unknown age '+age,()=>assert.equal(compare({...s,facilities:{B:{...s.facilities.B,age}}})[0].status,'verify'));
+test('detour',()=>assert.equal(route(s,'B',{closed:['low']}).minutes,19));
+test('peak',()=>assert.equal(route(s,'B',{peak:true}).minutes,15));
+test('closed',()=>assert.equal(route(s,'B',{closed:['low','detour']}),null));
+for(const eta of [4,5,15,16,19,null])test('arrival '+eta,()=>assert.equal(review(r,{...c,eta}),[5,15].includes(eta)?'ready':'review'));
+for(const change of [{revision:2},{now:16},{conflict:true}])test(JSON.stringify(change),()=>assert.equal(review(r,{...c,...change}),'review'));
+test('switch',()=>assert.equal(review(r,{...c,requestId:'C1'}),'pending'));
+test('seen',()=>assert.equal(review({...r,state:'seen'},c),'seen'));
+test('sticky',()=>{const x=updateReply(r,{...c,eta:19});assert.ok(x.emitRecheck);const y=updateReply(x.reply,c);assert.equal(y.state,'review');assert.equal(y.emitRecheck,false)});
