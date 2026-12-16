@@ -32,8 +32,13 @@ if (hasWebApp) {
     new URL('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', source),
     new URL('assets/maplibre-gl-worker.mjs', destination),
   );
+  // Write dedicated static HTML files for /run, /receive, and /status so Cloudflare Pages
+  // serves 200 directly without triggering Pretty-URLs 308 -> / redirects.
+  for (const routeHtml of ['run.html', 'receive.html', 'status.html']) {
+    await copyFile(new URL('index.html', destination), new URL(routeHtml, destination));
+  }
 }
 const redirects = hasWebApp
-  ? '/crew /design-system/field-home.html 302\n/run /index.html 200\n/receive /index.html 200\n/status /index.html 200\n'
+  ? '/crew /design-system/field-home.html 302\n'
   : '/ /design-system/field-home.html 302\n';
 await writeFile(new URL('_redirects', destination), redirects);

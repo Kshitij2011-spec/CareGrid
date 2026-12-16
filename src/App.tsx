@@ -18,6 +18,7 @@ function normalizePath(pathname: string): string {
 
 export function App() {
   const [path, setPath] = useState<string>(() => normalizePath(window.location.pathname));
+  const [initialJoined] = useState<string | null>(() => consumeJoinFragment());
 
   function navigate(nextPath: string) {
     if (nextPath === "/crew") {
@@ -44,21 +45,20 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const joined = consumeJoinFragment();
-    if (!joined) return;
+    if (!initialJoined) return;
     convexHttp
-      .query(api.demo.snapshot, { secret: joined })
+      .query(api.demo.snapshot, { secret: initialJoined })
       .then((snap) => {
         const s = snap as CareGridSnapshot | null;
         if (!s) return;
         if (s.role === "Crew") {
-          window.location.assign(`/design-system/field-home.html#join=${joined}`);
+          window.location.assign(`/design-system/field-home.html#join=${initialJoined}`);
           return;
         }
         navigate(routeForRole(s.role));
       })
       .catch(() => undefined);
-  }, []);
+  }, [initialJoined]);
 
   if (path === "/run") {
     return <CommandPage onNavigate={navigate} />;

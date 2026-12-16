@@ -10,7 +10,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { clearStoredSecret, getStoredSecret, routeForRole } from "../lib/auth";
+import { clearStoredSecret, createCommandId, getStoredSecret, routeForRole, storeSecret } from "../lib/auth";
 import { FACILITY_META, formatClockIST } from "../lib/routes";
 import { formatRealTime, useGrantExpired } from "../lib/session";
 import { JoinSessionModal } from "../components/JoinSessionModal";
@@ -33,6 +33,35 @@ export function StatusPage({ onNavigate }: StatusPageProps) {
   const [everConnected, setEverConnected] = useState(false);
 
   const expired = useGrantExpired(snapshot?.expires);
+
+  // Automatically connect when /status is opened in another tab alongside /run
+  useEffect(() => {
+    if (secret || typeof BroadcastChannel === "undefined") return;
+    const requesterId = createCommandId();
+    const channel = new BroadcastChannel("caregrid.session.handshake");
+    const requestJoin = () => {
+      channel.postMessage({
+        type: "REQUEST_JOIN",
+        role: "Family",
+        facility: "B",
+        requesterId,
+      });
+    };
+    channel.onmessage = (event) => {
+      const msg = event.data;
+      if (!msg) return;
+      if (msg.type === "RUN_AVAILABLE") {
+        requestJoin();
+        return;
+      }
+      if (msg.type === "GRANT_JOIN" && msg.requesterId === requesterId && msg.secret) {
+        storeSecret(msg.secret);
+        setSecret(msg.secret);
+      }
+    };
+    requestJoin();
+    return () => channel.close();
+  }, [secret]);
 
   useEffect(() => {
     if (conn.isWebSocketConnected) setEverConnected(true);
