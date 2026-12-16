@@ -1812,10 +1812,9 @@
       updateHospitalRoute();
       ambulanceMarker?.setLngLat(point);
 
-      const serverAvailable = op?.driverPing?.note === 'CREW_STATUS:AVAILABLE';
-      const serverOffline = op?.driverPing?.note === 'CREW_STATUS:OFFLINE';
-      if (serverAvailable) liveAvailable = true;
-      else if (serverOffline) liveAvailable = false;
+      const serverStatus = op?.driverPing?.note;
+      if (serverStatus === 'CREW_STATUS:AVAILABLE') liveAvailable = true;
+      else if (serverStatus === 'CREW_STATUS:OFFLINE' || serverStatus === 'CREW_STATUS:REJECTED') liveAvailable = false;
 
       available = liveAvailable;
       renderAvailability();

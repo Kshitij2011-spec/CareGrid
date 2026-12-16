@@ -1038,7 +1038,15 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               {isUnassigned && (
                 <div className="apple-section-group">
                   <div className="apple-section-title">Available ambulances</div>
-                  {!primaryUnitAvailable && (
+                  {crewRejected && (
+                    <div className="apple-notice-card apple-notice-card--red">
+                      <XCircle size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+                      <span style={{ fontSize: 13 }}>
+                        <strong>{data.unit} rejected the assignment on Field.</strong> Tap <strong>Go available</strong> on Field to make {data.unit} available again.
+                      </span>
+                    </div>
+                  )}
+                  {!primaryUnitAvailable && !crewRejected && (
                     <div className="apple-notice-card apple-notice-card--amber">
                       <Clock size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
                       <span style={{ fontSize: 13 }}>

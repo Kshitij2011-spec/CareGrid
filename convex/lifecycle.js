@@ -144,7 +144,8 @@ export function operate(state, action, actor) {
           : "Provisional destination cleared",
       );
     case "ping_dispatch": {
-      requireTransition(!["waiting", "closed"].includes(phase));
+      const isCrewStatus = action.details?.trim().startsWith("CREW_STATUS:");
+      requireTransition(phase !== "closed" && (phase !== "waiting" || isCrewStatus));
       const targetId = id && ids.includes(id) ? id : state.request?.id ?? null;
       const note =
         action.details?.trim() ||

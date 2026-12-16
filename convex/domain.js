@@ -348,7 +348,14 @@ export function project(s, role, id) {
   if (role === "Crew" && s.operation?.step === "reported") {
     return {
       ...s,
-      operation: { step: "waiting", pickup: "", details: "" },
+      operation: {
+        step: "waiting",
+        pickup: "",
+        details: "",
+        ...(s.operation.driverPing?.note?.startsWith("CREW_STATUS:")
+          ? { driverPing: s.operation.driverPing }
+          : {}),
+      },
       history: [],
       rows: [],
     };
