@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import {
   AlertTriangle,
@@ -42,6 +42,7 @@ import {
   AREA_AMBULANCES,
   EXTRA_RESOURCE_LABELS,
   FACILITY_META,
+  RESOURCE_KEYS,
   RESOURCE_LABELS,
   formatClockIST,
   formatEvidenceAge,
@@ -299,6 +300,9 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
   const [feedback, setFeedback] = useState<{ tone: "red" | "blue"; text: string } | null>(null);
   const [everConnected, setEverConnected] = useState(false);
   const fieldRelay = useFieldNotesRelay(snapshot?.data?.ref);
+  const activeLinksRef = useRef(snapshot?.links ?? []);
+  activeLinksRef.current = snapshot?.links ?? [];
+  const issuedRoleSecretsRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -340,16 +344,39 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
 
     channel.onmessage = async (event) => {
       const msg = event.data;
-      if (!msg || msg.type !== "REQUEST_JOIN" || !msg.requesterId) return;
+      if (!msg) return;
+      if (msg.type === "PING_RUN") {
+        channel.postMessage({ type: "RUN_AVAILABLE" });
+        return;
+      }
+      if (msg.type !== "REQUEST_JOIN" || !msg.requesterId) return;
       if (!["Crew", "Hospital", "Family"].includes(msg.role)) return;
       if (handled.has(msg.requesterId)) return;
       handled.add(msg.requesterId);
 
       const facility: FacilityId = ["A", "B", "C"].includes(msg.facility) ? msg.facility : "B";
+      const cacheKey = `${secret}:${msg.role}:${facility}`;
+      const existingGrantActive =
+        msg.role === "Hospital"
+          ? activeLinksRef.current.some((l) => l.role === "Hospital" && l.facility === facility)
+          : activeLinksRef.current.some((l) => l.role === msg.role);
+      const cachedSecret = existingGrantActive ? issuedRoleSecretsRef.current.get(cacheKey) : undefined;
+      if (cachedSecret) {
+        channel.postMessage({
+          type: "GRANT_JOIN",
+          requesterId: msg.requesterId,
+          role: msg.role,
+          facility,
+          secret: cachedSecret,
+        });
+        return;
+      }
+
       try {
         const inviteSecret = generateSecret();
         const digest = await sha256Hex(inviteSecret);
         await inviteGrant({ secret, digest, role: msg.role, facility });
+        issuedRoleSecretsRef.current.set(cacheKey, inviteSecret);
         channel.postMessage({
           type: "GRANT_JOIN",
           requesterId: msg.requesterId,
@@ -631,7 +658,9 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
   const req = data.request;
   const isPresenter = snapshot.role === "Presenter";
   const hasCrewInvite = snapshot.links.some((l) => l.role === "Crew");
-  const hasHospitalInvite = snapshot.links.some((l) => l.role === "Hospital");
+  const hasHospitalInvite = Boolean(
+    req?.id && snapshot.links.some((l) => l.role === "Hospital" && l.facility === req.id),
+  );
   const crewRejected = op?.driverPing?.note === "CREW_STATUS:REJECTED";
   const primaryUnitAvailable =
     autoDriver || op?.driverPing?.note === "CREW_STATUS:AVAILABLE";
@@ -1279,7 +1308,7 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                       </span>
                     </div>
                     <div className="apple-grouped-list">
-                      {(["team", "CT"] as ResourceKey[]).map((key) => {
+                      {RESOURCE_KEYS.map((key) => {
                         const checked = data.needs.includes(key);
                         return (
                           <button
@@ -1301,7 +1330,9 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
                           </button>
                         );
                       })}
-                      {(op?.extraNeeds ?? fieldRelay?.extraNeeds ?? []).map((extraKey) => (
+                      {(op?.extraNeeds ?? fieldRelay?.extraNeeds ?? [])
+                        .filter((extraKey) => !data.needs.includes(extraKey as ResourceKey))
+                        .map((extraKey) => (
                         <div key={extraKey} className="apple-list-row" style={{ cursor: "default" }}>
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
                             <span className="apple-check-circle is-checked" aria-hidden="true">
@@ -1773,8 +1804,8 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               </button>
             </div>
             <div className="apple-grouped-list">
-              {(["team", "CT"] as ResourceKey[]).map((k) => {
-                const rep = data.reports[reasonModalRow.id][k];
+              {RESOURCE_KEYS.map((k) => {
+                const rep = data.reports[reasonModalRow.id]?.[k] ?? { value: true, at: -2, source: "seed" };
                 const age = data.now - rep.at;
                 const stale = age >= 15 || age < 0;
                 return (
@@ -1838,8 +1869,8 @@ export function CommandPage({ onNavigate }: CommandPageProps) {
               </button>
             </div>
             <div className="apple-grouped-list">
-              {(["team", "CT"] as ResourceKey[]).map((k) => {
-                const rep = data.reports[phoneModalId][k];
+              {RESOURCE_KEYS.map((k) => {
+                const rep = data.reports[phoneModalId]?.[k] ?? { value: true, at: -2, source: "seed" };
                 return (
                   <div
                     key={k}

@@ -70,7 +70,7 @@ export function evaluateReadiness(data: HospitalSnapshotData): ReadinessEvaluati
 
   const conflictingNeeds = needs.filter((k: ResourceKey) => {
     const rep = data.reports[k];
-    return !rep.value && data.now - rep.at < 15;
+    return rep ? !rep.value && data.now - rep.at < 15 : false;
   });
 
   const canConfirmReady =

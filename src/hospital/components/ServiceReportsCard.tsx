@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
-import { FACILITY_META, RESOURCE_LABELS, formatEvidenceAge } from "../../lib/routes";
+import { FACILITY_META, RESOURCE_KEYS, RESOURCE_LABELS, formatEvidenceAge } from "../../lib/routes";
 import type { FacilityId, ResourceKey, ResourceReport } from "../../types/caregrid";
 
 interface ServiceReportsCardProps {
@@ -33,8 +33,8 @@ export function ServiceReportsCard({
       </div>
 
       <div className="apple-grouped-list">
-        {(["team", "CT"] as ResourceKey[]).map((key) => {
-          const rep = reports[key];
+        {RESOURCE_KEYS.map((key) => {
+          const rep = reports[key] ?? { value: true, at: -2, source: "seed" };
           const age = now - rep.at;
           const stale = age >= 15 || age < 0;
           const StatusIcon = stale ? AlertTriangle : rep.value ? CheckCircle2 : XCircle;

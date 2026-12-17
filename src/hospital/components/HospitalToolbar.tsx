@@ -1,4 +1,4 @@
-import { Building2, Clock, LogOut, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeftRight, Building2, Clock, LogOut, Wifi, WifiOff } from "lucide-react";
 import { MedicalNetworkIcon } from "../../components/MedicalNetworkIcon";
 import { FACILITY_META, formatClockIST } from "../../lib/routes";
 import type { FacilityId } from "../../types/caregrid";
@@ -7,6 +7,7 @@ interface HospitalToolbarProps {
   facilityId: FacilityId;
   scenarioNow: number;
   isOffline: boolean;
+  onSwitchSite: () => void;
   onExit: () => void;
 }
 
@@ -14,6 +15,7 @@ export function HospitalToolbar({
   facilityId,
   scenarioNow,
   isOffline,
+  onSwitchSite,
   onExit,
 }: HospitalToolbarProps) {
   const meta = FACILITY_META[facilityId];
@@ -55,6 +57,16 @@ export function HospitalToolbar({
             {meta.name} · {meta.area.split(" · ")[0]}
           </span>
         </div>
+
+        <button
+          type="button"
+          className="light-glass-btn"
+          onClick={onSwitchSite}
+          aria-label="Switch hospital site"
+        >
+          <ArrowLeftRight size={15} strokeWidth={1.75} />
+          <span>Switch site</span>
+        </button>
 
         <button
           type="button"

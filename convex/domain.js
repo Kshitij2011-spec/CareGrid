@@ -7,13 +7,16 @@ export const clock = (m) =>
         .map((n) => String(n).padStart(2, "0"))
         .join(":");
 export const ids = ["A", "B", "C"],
-  resources = ["team", "CT"];
+  resources = ["team", "CT", "ICU", "ventilator", "blood"];
 export function initial() {
   const reports = {};
   for (const id of ids) {
     const f = seed.facilities[id];
     reports[id] = Object.fromEntries(
-      resources.map((k) => [k, { value: f[k], at: -f.age, source: "seed" }]),
+      resources.map((k) => [
+        k,
+        { value: f[k] ?? true, at: -f.age, source: "seed" },
+      ]),
     );
   }
   return {
@@ -38,8 +41,12 @@ export function options(s) {
   for (const id of ids) {
     const f = (facilities[id] = { age: 0 });
     for (const k of s.needs) {
-      const r = s.reports[id][k],
-        age = s.now - r.at;
+      const r = s.reports[id]?.[k];
+      if (!r) {
+        f[k] = null;
+        continue;
+      }
+      const age = s.now - r.at;
       f[k] = age >= 0 && age < 15 ? r.value : null;
     }
   }

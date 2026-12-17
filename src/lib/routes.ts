@@ -158,9 +158,20 @@ export const FACILITY_META: Record<
   },
 };
 
+export const RESOURCE_KEYS: ResourceKey[] = [
+  "team",
+  "CT",
+  "ICU",
+  "ventilator",
+  "blood",
+];
+
 export const RESOURCE_LABELS: Record<ResourceKey, string> = {
-  team: "Trauma team",
+  team: "Trauma receiving team",
   CT: "CT imaging",
+  ICU: "ICU bed",
+  ventilator: "Ventilator",
+  blood: "Blood availability",
 };
 
 export const EXTRA_RESOURCE_LABELS: Record<string, string> = {
@@ -170,10 +181,21 @@ export const EXTRA_RESOURCE_LABELS: Record<string, string> = {
 };
 
 export function formatAllNeeds(needs: ResourceKey[], extraNeeds?: string[]): string[] {
-  return [
-    ...needs.map((k) => RESOURCE_LABELS[k]),
-    ...(extraNeeds ?? []).map((k) => EXTRA_RESOURCE_LABELS[k] ?? k),
-  ];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const k of needs) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(RESOURCE_LABELS[k] ?? k);
+    }
+  }
+  for (const k of extraNeeds ?? []) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(EXTRA_RESOURCE_LABELS[k] ?? k);
+    }
+  }
+  return out;
 }
 
 export function formatClockIST(minutesFrom1400: number | null | undefined): string {

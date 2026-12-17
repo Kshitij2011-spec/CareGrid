@@ -278,7 +278,8 @@ export function operate(state, action, actor) {
           };
         } else if (action.value === true) {
           const allSupported = state.needs.every((k) => {
-            const rep = state.reports[id][k];
+            const rep = state.reports[id]?.[k];
+            if (!rep) return false;
             const age = state.now - rep.at;
             return rep.value && age >= 0 && age < 15;
           });

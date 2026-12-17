@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
-import { AlertTriangle, WifiOff, X } from "lucide-react";
+import { AlertTriangle, Building2, ChevronRight, WifiOff, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import {
   clearStoredSecret,
@@ -30,7 +30,9 @@ interface HospitalReceiveViewProps {
 
 export function HospitalReceiveView({ onNavigate }: HospitalReceiveViewProps) {
   const [secret, setSecret] = useState<string | null>(() => getStoredSecret());
-  const [preferredFacility, setPreferredFacility] = useState<FacilityId>("B");
+  const [connectingFacility, setConnectingFacility] = useState<FacilityId | null>(null);
+  const [runAvailable, setRunAvailable] = useState(false);
+  const [siteError, setSiteError] = useState("");
   const snapshot = useQuery(
     api.demo.snapshot,
     secret ? { secret } : "skip",
@@ -43,38 +45,69 @@ export function HospitalReceiveView({ onNavigate }: HospitalReceiveViewProps) {
   const [feedback, setFeedback] = useState<{ tone: "red" | "blue"; text: string } | null>(null);
   const [everConnected, setEverConnected] = useState(false);
   const [draftReply, setDraftReply] = useState<ReplyDraftState | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const pendingReqRef = useRef<{ id: string; fac: FacilityId } | null>(null);
 
   const expired = useGrantExpired(snapshot?.expires);
   const fieldRelay = useFieldNotesRelay(snapshot?.data?.request ? snapshot.data.ref : undefined);
 
-  // Automatically connect when /receive is opened independently in a tab alongside /run
+  // Listen for an active /run presenter tab so choosing A, B, or C connects cleanly on click
   useEffect(() => {
-    if (secret || typeof BroadcastChannel === "undefined") return;
-    const requesterId = createCommandId();
+    if (typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel("caregrid.session.handshake");
-    const requestJoin = () => {
-      channel.postMessage({
-        type: "REQUEST_JOIN",
-        role: "Hospital",
-        facility: preferredFacility,
-        requesterId,
-      });
-    };
+    channelRef.current = channel;
     channel.onmessage = (event) => {
       const msg = event.data;
       if (!msg) return;
       if (msg.type === "RUN_AVAILABLE") {
-        requestJoin();
+        setRunAvailable(true);
         return;
       }
-      if (msg.type === "GRANT_JOIN" && msg.requesterId === requesterId && msg.secret) {
+      if (
+        msg.type === "GRANT_JOIN" &&
+        pendingReqRef.current &&
+        msg.requesterId === pendingReqRef.current.id &&
+        msg.secret
+      ) {
+        pendingReqRef.current = null;
+        setConnectingFacility(null);
+        setSiteError("");
         storeSecret(msg.secret);
         setSecret(msg.secret);
       }
     };
-    requestJoin();
-    return () => channel.close();
-  }, [preferredFacility, secret]);
+    channel.postMessage({ type: "PING_RUN" });
+    return () => {
+      channel.close();
+      channelRef.current = null;
+    };
+  }, []);
+
+  function openHospitalSite(facility: FacilityId) {
+    setSiteError("");
+    if (!channelRef.current || typeof BroadcastChannel === "undefined") {
+      setJoinOpen(true);
+      return;
+    }
+    const requesterId = createCommandId();
+    pendingReqRef.current = { id: requesterId, fac: facility };
+    setConnectingFacility(facility);
+    channelRef.current.postMessage({
+      type: "REQUEST_JOIN",
+      role: "Hospital",
+      facility,
+      requesterId,
+    });
+    window.setTimeout(() => {
+      if (pendingReqRef.current?.id === requesterId) {
+        pendingReqRef.current = null;
+        setConnectingFacility(null);
+        setSiteError(
+          `No active Command (/run) tab responded on this browser for ${FACILITY_META[facility].name}. Open Command (/run) in another tab or click Join with invitation.`,
+        );
+      }
+    }, 1800);
+  }
 
   useEffect(() => {
     if (conn.isWebSocketConnected) setEverConnected(true);
@@ -129,6 +162,14 @@ export function HospitalReceiveView({ onNavigate }: HospitalReceiveViewProps) {
     }
   }
 
+  function handleSwitchSite() {
+    clearStoredSecret();
+    setSecret(null);
+    setDraftReply(null);
+    setFeedback(null);
+    setSiteError("");
+  }
+
   function handleLeave() {
     clearStoredSecret();
     setSecret(null);
@@ -138,32 +179,58 @@ export function HospitalReceiveView({ onNavigate }: HospitalReceiveViewProps) {
   if (!secret) {
     return (
       <div className="command-shell" style={{ justifyContent: "center", alignItems: "center", padding: 24 }}>
-        <div className="cg-card" style={{ maxWidth: 460, width: "100%", padding: 24 }}>
+        <div className="cg-card" style={{ maxWidth: 480, width: "100%", padding: 24, gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <MedicalNetworkIcon size={26} />
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>No active Hospital Receive session</h1>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Choose hospital site</h1>
           </div>
           <p className="cg-subtle" style={{ margin: 0 }}>
-            Open <strong>Command (/run)</strong> in another tab to connect automatically to your active run, or paste an invitation link from <strong>Studio → Invites</strong>.
+            {runAvailable
+              ? "Active simulation detected. Select which hospital receiving desk you want to open:"
+              : "Select a hospital site (with Command /run open in another tab), or paste a Studio invitation link."}
           </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span className="cg-subtle" style={{ fontSize: 12, fontWeight: 600 }}>
-              Receiving desk facility
-            </span>
-            <div className="ios-segmented-3">
-              {(["A", "B", "C"] as FacilityId[]).map((fac) => (
+
+          <div className="apple-grouped-list">
+            {(["A", "B", "C"] as FacilityId[]).map((fac) => {
+              const facMeta = FACILITY_META[fac];
+              const isConnecting = connectingFacility === fac;
+              return (
                 <button
                   key={fac}
                   type="button"
-                  className="ios-segment-btn"
-                  aria-pressed={preferredFacility === fac}
-                  onClick={() => setPreferredFacility(fac)}
+                  className="apple-request-row"
+                  disabled={connectingFacility !== null}
+                  onClick={() => openHospitalSite(fac)}
                 >
-                  Hospital {fac}
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <span
+                      className="role-icon-box"
+                      style={{ width: 36, height: 36, borderRadius: 10, border: 0, background: "var(--blue-soft)", color: "var(--blue)" }}
+                    >
+                      <Building2 size={18} strokeWidth={1.75} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 600, color: "#000000" }}>
+                        {isConnecting ? `Opening ${facMeta.name}…` : facMeta.name}
+                      </div>
+                      <div className="cg-subtle" style={{ fontSize: 13 }}>
+                        {facMeta.area} · {facMeta.distanceKm.toFixed(1)} km from pickup
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} strokeWidth={2} color="#C7C7CC" />
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
+
+          {siteError && (
+            <div className="apple-notice-card apple-notice-card--amber" role="status">
+              <AlertTriangle size={18} strokeWidth={1.75} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div style={{ fontSize: 13 }}>{siteError}</div>
+            </div>
+          )}
+
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="cg-btn cg-btn--primary" onClick={() => setJoinOpen(true)}>
               Join with invitation
@@ -234,6 +301,7 @@ export function HospitalReceiveView({ onNavigate }: HospitalReceiveViewProps) {
         facilityId={data.id}
         scenarioNow={data.now}
         isOffline={isOffline}
+        onSwitchSite={handleSwitchSite}
         onExit={handleLeave}
       />
 

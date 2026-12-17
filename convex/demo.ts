@@ -208,7 +208,17 @@ export const command = mutation({
     pickup: str,
     details: str,
     unit: str,
-    needs: v.optional(v.array(v.union(v.literal("CT"), v.literal("team")))),
+    needs: v.optional(
+      v.array(
+        v.union(
+          v.literal("CT"),
+          v.literal("team"),
+          v.literal("ICU"),
+          v.literal("ventilator"),
+          v.literal("blood"),
+        ),
+      ),
+    ),
   },
   handler: async (ctx, a) => {
     const { g, run } = await auth(ctx, a.secret);

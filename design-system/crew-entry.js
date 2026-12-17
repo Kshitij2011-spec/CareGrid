@@ -163,7 +163,13 @@ function renderControls(data) {
     const wrap = document.createElement('div');
     wrap.className = 'capabilities';
     const selected = new Set(['team', 'CT']);
-    for (const [key, text] of [['team', 'Trauma receiving team'], ['CT', 'CT imaging']]) {
+    for (const [key, text] of [
+      ['team', 'Trauma receiving team'],
+      ['CT', 'CT imaging'],
+      ['ICU', 'ICU bed'],
+      ['ventilator', 'Ventilator'],
+      ['blood', 'Blood availability'],
+    ]) {
       const lbl = document.createElement('label');
       lbl.className = 'capability';
       const cb = document.createElement('input');

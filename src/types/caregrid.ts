@@ -1,5 +1,5 @@
 export type FacilityId = "A" | "B" | "C";
-export type ResourceKey = "team" | "CT";
+export type ResourceKey = "team" | "CT" | "ICU" | "ventilator" | "blood";
 export type RoleName = "Presenter" | "Dispatch" | "Crew" | "Hospital" | "Family";
 export type CandidateStatus = "supported" | "verify" | "review" | "mismatch" | "pending";
 export type ReasonValue = "Operator direction" | "Staffing" | "Equipment" | "Capacity";

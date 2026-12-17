@@ -1915,23 +1915,20 @@
       get('assessment').onsubmit = e => {
         e.preventDefault();
         const checked = [...get('assessment').querySelectorAll('input[name="needs"]:checked')].map(i => i.value);
-        const needs = checked.filter(v => ['team', 'CT'].includes(v));
-        const extraNeeds = checked.filter(v => ['ICU', 'ventilator', 'blood'].includes(v));
         const note = get('assessment-note').value.trim();
         liveAssessmentNote = note;
-        liveExtraNeeds = extraNeeds;
+        liveExtraNeeds = [];
         liveEditingAssessment = false;
         fieldNotesChannel?.postMessage({
           type: 'FIELD_ASSESSMENT',
           ref: caseRef,
-          needs,
-          extraNeeds,
+          needs: checked,
+          extraNeeds: [],
           assessmentNote: note,
         });
         liveSend?.('assess', {
-          needs,
+          needs: checked,
           ...(note ? { details: note } : {}),
-          ...(extraNeeds.length ? { value: extraNeeds.join(',') } : {}),
         });
       };
       expand(2);
