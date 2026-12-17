@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 28 28" fill="none" role="img" aria-label="CareGrid logo">
+  <rect x="2" y="2" width="24" height="24" rx="7" fill="#007AFF" />
+  <path
+    d="M14 7.5V20.5M7.5 14H20.5"
+    stroke="#FFFFFF"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+  <circle cx="8.5" cy="8.5" r="1.5" fill="#FFFFFF" fill-opacity="0.92" />
+  <circle cx="19.5" cy="19.5" r="1.5" fill="#FFFFFF" fill-opacity="0.92" />
+</svg>
